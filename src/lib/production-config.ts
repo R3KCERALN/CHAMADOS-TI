@@ -1,4 +1,5 @@
 import { pushConfig } from './push-config';
+import { isVercel } from './hosting';
 
 // NODE_ENV=production also serves local builds; APP_ENV explicitly selects VPS rules.
 export function validateProductionConfig(env: Record<string, string | undefined> = process.env) {
@@ -27,6 +28,13 @@ export function validateProductionConfig(env: Record<string, string | undefined>
   if (!valid) throw new Error('Invalid production URL, database or timezone configuration');
   if (env.COOKIE_SECURE !== 'true' || env.SEED_DEMO === 'true')
     throw new Error('Production requires secure cookies and forbids demo seeds');
+  if (isVercel(env)) {
+    if ((env.CRON_SECRET?.length ?? 0) < 32)
+      throw new Error('Vercel hosting requires CRON_SECRET with at least 32 characters');
+    if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT)
+      throw new Error('Production requires VAPID configuration');
+    return;
+  }
   if (
     env.PUSH_WORKER_ENABLED !== 'true' ||
     !env.VAPID_PUBLIC_KEY ||

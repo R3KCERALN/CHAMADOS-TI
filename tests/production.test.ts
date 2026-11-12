@@ -31,6 +31,34 @@ test('production configuration rejects unsafe URLs, cookies, demo and missing wo
   assert.doesNotThrow(() => validateProductionConfig({ NODE_ENV: 'production' }));
 });
 
+test('modo Vercel exige CRON_SECRET longo e dispensa o worker persistente', () => {
+  const vercel = {
+    ...valid,
+    APP_HOSTING: 'vercel',
+    PUSH_WORKER_ENABLED: undefined,
+    CRON_SECRET: 'x'.repeat(32),
+  };
+  assert.doesNotThrow(() => validateProductionConfig(vercel));
+  for (const CRON_SECRET of [undefined, '', 'x'.repeat(31)])
+    assert.throws(() => validateProductionConfig({ ...vercel, CRON_SECRET }));
+  assert.throws(() => validateProductionConfig({ ...vercel, VAPID_PRIVATE_KEY: '' }));
+  assert.throws(() => validateProductionConfig({ ...valid, PUSH_WORKER_ENABLED: 'false' }));
+});
+
+test('IP do login vem do cabeçalho certo em cada hospedagem', async () => {
+  const { loginAddress } = await import('../src/lib/hosting');
+  const vercel = { APP_ENV: 'production', APP_HOSTING: 'vercel' };
+  const vps = { APP_ENV: 'production' };
+  assert.equal(
+    loginAddress(new Headers({ 'x-forwarded-for': '203.0.113.7, 10.0.0.1' }), vercel),
+    '203.0.113.7',
+  );
+  assert.equal(loginAddress(new Headers(), vercel), null);
+  assert.equal(loginAddress(new Headers({ 'x-client-ip': '198.51.100.2' }), vercel), null);
+  assert.equal(loginAddress(new Headers({ 'x-client-ip': '198.51.100.2' }), vps), '198.51.100.2');
+  assert.equal(loginAddress(new Headers({ 'x-client-ip': '198.51.100.2' }), {}), undefined);
+});
+
 test('production IP throttle is persistent and rejects forged or missing addresses', async () => {
   const { limitLoginAddress } = await import('../src/lib/login-ip-throttle');
   const { db } = await import('../src/lib/db');

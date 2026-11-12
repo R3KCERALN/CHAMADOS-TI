@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { ZodError } from 'zod';
 import { Prisma } from '@/generated/prisma/client';
 import { AppError } from '@/lib/errors';
+import { loginAddress } from '@/lib/hosting';
 import { limitLoginAddress } from '@/lib/login-ip-throttle';
 import { ticketReturnTo } from '@/lib/return-to';
 import { requireActionUser, SESSION_COOKIE } from '@/lib/auth';
@@ -52,8 +53,7 @@ export async function loginAction(_: FormState, form: FormData): Promise<FormSta
   let mustChange = false;
   try {
     await sameOrigin();
-    const address =
-      process.env.APP_ENV === 'production' ? (await headers()).get('x-client-ip') : undefined;
+    const address = loginAddress(await headers());
     if (address !== undefined) await limitLoginAddress(address);
     const result = await login(value(form, 'username'), value(form, 'password'), address);
     mustChange = result.mustChangePassword;
