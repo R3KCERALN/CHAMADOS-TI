@@ -1,3 +1,4 @@
+import { LIVE_POLL_MS } from '@/lib/config';
 import { TicketMaterials } from '@/components/stock/ticket-materials';
 import { LiveUpdates } from '@/components/live-updates';
 import { operationalRevision } from '@/lib/live-updates';
@@ -127,7 +128,7 @@ export default async function TicketPage({
     : [];
   return (
     <>
-      <LiveUpdates initialRevision={revision} />
+      <LiveUpdates initialRevision={revision} intervalMs={LIVE_POLL_MS} />
       <Link href="/chamados" className="back-link">
         <ArrowLeft size={17} />
         Voltar aos chamados

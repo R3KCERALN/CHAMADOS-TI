@@ -456,3 +456,14 @@ test('manifest, ícones e proteção contra POST de outra origem', async ({ requ
   expect(page.headers()['x-frame-options']).toBe('DENY');
   expect(page.headers()['x-content-type-options']).toBe('nosniff');
 });
+
+test('otimizador de imagens responde 404 inclusive em prefetch', async ({ request }) => {
+  for (const path of ['/_next/image?url=%2Ficons%2Ficon-192.png&w=64&q=75', '/_next/image/test']) {
+    expect((await request.get(path)).status()).toBe(404);
+    expect(
+      (
+        await request.get(path, { headers: { 'next-router-prefetch': '1', purpose: 'prefetch' } })
+      ).status(),
+    ).toBe(404);
+  }
+});

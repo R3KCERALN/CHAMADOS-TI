@@ -2,7 +2,13 @@
 import { useEffect, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
-export function LiveUpdates({ initialRevision }: { initialRevision: string }) {
+export function LiveUpdates({
+  initialRevision,
+  intervalMs,
+}: {
+  initialRevision: string;
+  intervalMs: number;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams().toString();
@@ -66,7 +72,7 @@ export function LiveUpdates({ initialRevision }: { initialRevision: string }) {
         clearTimeout(timeout);
         controller = undefined;
         if (!stopped && !document.hidden)
-          timer = setTimeout(poll, Math.min(30000, 5000 * 2 ** failures));
+          timer = setTimeout(poll, Math.min(120000, intervalMs * 2 ** failures));
       }
     };
     const onVisible = () => {
@@ -89,7 +95,7 @@ export function LiveUpdates({ initialRevision }: { initialRevision: string }) {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onVisible);
     };
-  }, [initialRevision, pathname, search, router, manual]);
+  }, [initialRevision, pathname, search, router, manual, intervalMs]);
   return (
     <div className="live-status" aria-live="polite">
       {offline

@@ -1,3 +1,4 @@
+import { LIVE_POLL_MS } from '@/lib/config';
 import { LiveUpdates } from '@/components/live-updates';
 import { operationalRevision } from '@/lib/live-updates';
 import Link from 'next/link';
@@ -115,7 +116,7 @@ export default async function HomePage() {
     ));
   return (
     <>
-      <LiveUpdates initialRevision={revision} />
+      <LiveUpdates initialRevision={revision} intervalMs={LIVE_POLL_MS} />
       <div className="page-heading">
         <div>
           <h1>

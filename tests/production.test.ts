@@ -116,3 +116,56 @@ test('limite por IP conta a mesma /64 em conjunto e não mistura outras redes', 
     where: { key: { in: [key, hashKey('2001:db8:5:7::/64')] } },
   });
 });
+
+test('HSTS só em produção', async () => {
+  const { default: config } = await import('../next.config');
+  const previous = process.env.APP_ENV;
+  try {
+    process.env.APP_ENV = 'production';
+    const production = await config.headers!();
+    assert.deepEqual(
+      production
+        .find((entry) => entry.source === '/:path*')
+        ?.headers.find((header) => header.key === 'Strict-Transport-Security'),
+      { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+    );
+    delete process.env.APP_ENV;
+    const local = await config.headers!();
+    assert.equal(
+      local
+        .find((entry) => entry.source === '/:path*')
+        ?.headers.some((header) => header.key === 'Strict-Transport-Security'),
+      false,
+    );
+  } finally {
+    if (previous === undefined) delete process.env.APP_ENV;
+    else process.env.APP_ENV = previous;
+  }
+});
+test('proxy bloqueia otimizador e seus subcaminhos', async () => {
+  const { proxy } = await import('../src/proxy');
+  const { NextRequest } = await import('next/server');
+  for (const path of ['/_next/image', '/_next/image/test'])
+    assert.equal(proxy(new NextRequest(`https://example.invalid${path}`)).status, 404);
+});
+
+test('polling usa 30 s em produção e 5 s fora dela', async () => {
+  const { execFileSync } = await import('node:child_process');
+  for (const [environment, interval] of [
+    ['production', '30000'],
+    ['development', '5000'],
+  ]) {
+    const result = execFileSync(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '--input-type=module',
+        '-e',
+        "import { LIVE_POLL_MS } from './src/lib/config.ts'; console.log(LIVE_POLL_MS)",
+      ],
+      { env: { ...process.env, APP_ENV: environment }, encoding: 'utf8' },
+    );
+    assert.equal(result.trim(), interval);
+  }
+});
