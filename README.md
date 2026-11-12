@@ -82,7 +82,7 @@ Somente o ADMIN cria/edita usuários. A V1 utiliza exclusivamente desativação,
 
 Estoque único de ferramentas e materiais de manutenção, organizado por equipe. FUNCIONARIO não acessa. Técnicos de qualquer equipe pegam/devolvem ferramentas e registram materiais no chamado de que participam (até 48 horas após a resolução) ou fora dele, com foto obrigatória da autorização. Uso acima do saldo não trava o trabalho: marca **Conferir saldo**. O autor pode estornar lançamentos por 24 horas.
 
-ADMIN marca técnicos como **Responsável de estoque** (recomenda-se um por equipe). Eles e o ADMIN cadastram/editam/desativam itens, dão entrada, ajustam contagens com motivo, devolvem ferramentas de outros e estornam a qualquer momento. GESTOR/ADMIN conferem autorizações e acessam relatórios em tela, CSV e PDF. A foto só é visível para seu autor, GESTOR e ADMIN. JPEG/PNG/WebP até 5 MB são recomprimidos para WebP sem metadados. Fotos conferidas são removidas após um ano; questionadas só um ano após encerramento. Histórico permanece.
+ADMIN marca técnicos como **Responsável de estoque** (recomenda-se um por equipe). Eles e o ADMIN cadastram/editam/desativam itens, dão entrada, ajustam contagens com motivo, devolvem ferramentas de outros e estornam a qualquer momento. GESTOR/ADMIN conferem autorizações e acessam relatórios em tela, CSV e PDF. A foto só é visível para seu autor, GESTOR e ADMIN. JPEG/PNG/WebP até 4 MB são reduzidos no navegador e recomprimidos para WebP sem metadados no servidor (alvo de 400 KB, teto de 2 MiB). Fotos conferidas são removidas após um ano; questionadas só um ano após encerramento. Histórico permanece.
 
 Ao chegar ao mínimo, abre um único alerta por queda, com contador **Acabando**; entrada acima do mínimo encerra-o. TI/GESTOR/ADMIN podem marcar **Pedido já feito ao financeiro**. O pedido continua fora do sistema. Sem preço, fornecedor, compras ou estoque por filial.
 
@@ -256,7 +256,7 @@ Decisões explícitas: usernames e números de chamados continuam globalmente ú
 
 ## Atualização automática e Web Push — V1.3
 
-A atualização operacional usa **polling leve de revisão a cada 5 segundos**, sem WebSocket, SSE ou infraestrutura adicional. Triggers de `TicketEvent` incrementam revisões dentro da transação: organização para TI/ADMIN, próprios chamados para FUNCIONARIO. O endpoint autenticado `/api/operacao/revisao` devolve apenas a revisão autorizada, acrescida da data local para renovar contadores na virada do dia. Criação, atribuição/transferência, status, apoio, comentário e resolução atualizam fila, detalhe e contadores. Categoria/localização também invalidam a visão.
+A atualização operacional usa **polling leve de revisão a cada 5 segundos em desenvolvimento e 30 segundos em produção**, sem WebSocket, SSE ou infraestrutura adicional. Triggers de `TicketEvent` incrementam revisões dentro da transação: organização para TI/ADMIN, próprios chamados para FUNCIONARIO. O endpoint autenticado `/api/operacao/revisao` devolve apenas a revisão autorizada, acrescida da data local para renovar contadores na virada do dia. Criação, atribuição/transferência, status, apoio, comentário e resolução atualizam fila, detalhe e contadores. Categoria/localização também invalidam a visão.
 
 `router.refresh()` atualiza os componentes de servidor e preserva URL, filtros e estado React/posição quando possível. A consulta pausa em aba oculta; falhas têm espera progressiva até 30 s e retomada ao voltar à tela/conexão. Durante edição, exibe atualizações disponíveis e preserva o rascunho. Gestão não faz polling. É atualização quase em tempo real, com latência normal de até cinco segundos; uma aba suspensa pelo sistema operacional retoma ao ficar visível. Os contadores de revisão evitam varrer históricos e respeitam a ordem de commits concorrentes.
 
@@ -272,7 +272,7 @@ npm run build
 npm run start
 ```
 
-Use seu contato público real. O comando grava `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` diretamente no arquivo ignorado pelo Git, com permissão 0600, e não imprime chaves. Não sobrescreve configuração existente. Preserve o par nas próximas execuções: trocar as chaves exige reativação nos dispositivos. Não use `NEXT_PUBLIC_*` para a chave privada. Sem as três variáveis, a operação funciona e a interface informa que notificações não estão configuradas. Configuração parcial/inválida impede inicialização do worker. `PUSH_WORKER_ENABLED=false` suspende despacho (os testes usam isso); padrão é ativo.
+Use seu contato público real. O comando grava `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` diretamente no arquivo ignorado pelo Git, com permissão 0600, e não imprime chaves. Não sobrescreve configuração existente. Preserve o par nas próximas execuções: trocar as chaves exige reativação nos dispositivos. Não use `NEXT_PUBLIC_*` para a chave privada. Sem as três variáveis, a operação funciona e a interface informa que notificações não estão configuradas. Configuração parcial/inválida impede inicialização do worker. `PUSH_WORKER_ENABLED=false` suspende o worker persistente fora da Vercel (os testes usam isso); padrão é ativo. Na Vercel, o despacho usa `after()` e a rota agendada.
 
 Não há SaaS contratado ou SDK Firebase/Supabase. **Web Push padrão precisa da conexão aos servidores de entrega do navegador** (Google/FCM, Mozilla, Apple ou Microsoft); funcionar sem qualquer servidor externo é incompatível com Web Push. A aplicação envia diretamente a esses endpoints usando VAPID e criptografia padrão. A allowlist aceita somente HTTPS nos hosts nativos previstos em `src/lib/push-config.ts`, bloqueando URLs arbitrárias/SSRF. Um navegador com outro provedor precisa de validação e inclusão explícita.
 
@@ -287,7 +287,7 @@ Payload: número do chamado, tipo do evento e filial; sem descrição, comentár
 ### Destinatários
 
 | Evento                               | Destinatários                        |
-| ------------------------------------ | ------------------------------------ |
+| ------------------------------------ | --------------------------------------------------------------- |
 | Novo chamado normal                  | Técnicos ativos da equipe do chamado |
 | Chamado movido de equipe             | Técnicos ativos da equipe de destino |
 | Transferência                        | Novo responsável                     |
@@ -303,7 +303,7 @@ Sempre excluímos o autor. Atendimento Rápido não dispara alerta coletivo; sol
 
 A migration incremental `202609190002_realtime_push` adiciona revisões, `PushSubscription` e `PushDelivery`, com constraints e proteção organizacional. Nenhum evento histórico gera alerta retroativo. Não altera chamados, senhas ou indicadores existentes.
 
-`recordTicketEvent` grava outbox e evento na mesma transação. O worker iniciado por `src/instrumentation.ts` roda no **processo Node persistente do próprio Next.js** e só enxerga dados confirmados. Não requer Redis, cron ou outro servidor. Deve usar `npm run start` em processo de longa duração; não há garantia de despacho em plataforma serverless/suspensa. Parar o servidor pausa o envio; pendências retomam no reinício.
+`recordTicketEvent` grava outbox e evento na mesma transação. Com `APP_HOSTING=vercel`, `after()` despacha após a mutação confirmada e `GET /api/operacao/agendada` (Bearer `CRON_SECRET`) retoma pendências e executa limpeza via Vercel Schedules a cada 15 min. Lease, retry e revalidação permanecem. Sem modo Vercel, `src/instrumentation.ts` inicia os workers no processo Node persistente; parar o servidor pausa o envio e pendências retomam no reinício.
 
 Cada lote reserva até 20 entregas com `FOR UPDATE SKIP LOCKED`, lease de dois minutos e token de posse. Timeout de envio: 10 s; até cinco tentativas com espera exponencial/jitter, somente para rede/429/5xx. 404/410 desativam subscription; outras falhas permanentes encerram a entrega. Destinatários/permissions são conferidos antes de enviar. Entregas com mais de 24 h são canceladas; o serviço push recebe TTL de uma hora. Registros técnicos de entrega têm retenção de sete dias; timeline permanece preservada. IDs/status de falhas são registrados sem endpoints, conteúdo ou credenciais.
 
@@ -315,6 +315,10 @@ Integração usa PostgreSQL real e transporte push controlado para testar destin
 
 A entrega real com aplicação fechada/tela bloqueada precisa de validação em dispositivos reais com HTTPS, `APP_URL` correto, `COOKIE_SECURE=true`, contato VAPID e saída de rede liberada. Localhost permite desenvolvimento, mas HTTP pelo IP da rede não é contexto seguro. No iPhone/iPad, use o app instalado na Tela de Início e ative por toque; confira a [documentação WebKit](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/). A decisão de exibir e o prazo final pertencem ao navegador/sistema operacional; modos de economia, foco e permissões podem interferir. Não há garantia de aviso instantâneo.
 
-## Produção em VPS
+## Produção Vercel + Supabase
+
+Alvo atual do MVP: Vercel Hobby (`gru1`, Fluid compute) + Supabase Free (`sa-east-1`), sem copiar o banco local. Siga **[docs/production.md](docs/production.md)**: Production isolada de Preview, Data API desligada, app limitado pelo pooler de transação 6543, CA pública em `DATABASE_SSL_CA`, migrations pelo dono em 5432 e ordem backup → migrations → deploy manual. Projetos e deploy exigem a participação do dono (Tarefa 7); preparar o repositório não publica o app. Push, upload e isolamento REST precisam de prova no destino.
+
+## Produção em VPS (alternativa)
 
 Docker multi-stage/standalone, PostgreSQL privado e Caddy HTTPS em `compose.production.yaml`, separados do ambiente local e demo. Use `.env.production.example` e siga **[docs/production.md](docs/production.md)** para configuração, migrations, bootstrap, releases, healthcheck, backup/restore protegido e rollback da aplicação. O processo Next.js permanece ativo para o worker Web Push. Nenhum deploy externo é feito pelo projeto; não executar seed fictício em produção.
