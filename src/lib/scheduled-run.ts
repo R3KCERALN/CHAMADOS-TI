@@ -1,0 +1,33 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
+import { db } from './db';
+import { cleanupPushBookkeeping, dispatchPushBatch } from './push-worker';
+import { purgeExpiredPhotos } from './stock-review';
+
+export function scheduledAuthorized(authorization: string | null, secret?: string): boolean {
+  if (!secret || secret.length < 32 || !authorization) return false;
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(authorization), digest(`Bearer ${secret}`));
+}
+export async function runScheduledMaintenance(
+  options: {
+    dispatch?: () => Promise<number>;
+    now?: Date;
+    budgetMs?: number;
+  } = {},
+): Promise<{ pushJobs: number; photosPurged: number; databaseBytes: number }> {
+  const dispatch = options.dispatch ?? (() => dispatchPushBatch());
+  const started = performance.now();
+  let pushJobs = 0,
+    batch: number;
+  do {
+    batch = await dispatch();
+    pushJobs += batch;
+  } while (batch > 0 && performance.now() - started < (options.budgetMs ?? 120000));
+  await cleanupPushBookkeeping();
+  const photosPurged = await purgeExpiredPhotos(options.now);
+  const [size] = await db.$queryRaw<
+    { bytes: bigint }[]
+  >`SELECT pg_database_size(current_database()) AS bytes`;
+  return { pushJobs, photosPurged, databaseBytes: Number(size.bytes) };
+}

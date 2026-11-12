@@ -1,4 +1,5 @@
 'use server';
+import { schedulePushDispatch } from '@/lib/push-dispatch';
 import { cookies, headers } from 'next/headers';
 import { redirect, unstable_rethrow } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -176,6 +177,7 @@ export async function createTicketAction(_: FormState, form: FormData): Promise<
       value(form, 'requesterId') || undefined,
     );
     id = ticket.id;
+    schedulePushDispatch();
     revalidatePath('/');
   } catch (error) {
     return failure(error);
@@ -231,6 +233,7 @@ export async function ticketAction(_: FormState, form: FormData): Promise<FormSt
         throw new AppError('Operação inválida.');
     }
     revalidatePath('/', 'layout');
+    schedulePushDispatch();
     if (!moved) return { success: 'Atualização registrada.' };
   } catch (error) {
     return failure(error);
@@ -324,6 +327,7 @@ export async function stockAction(_: FormState, form: FormData): Promise<FormSta
         throw new AppError('Operação inválida.');
     }
     revalidatePath('/estoque', 'layout');
+    schedulePushDispatch();
     return { success };
   } catch (error) {
     return failure(error);

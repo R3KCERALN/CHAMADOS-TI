@@ -154,6 +154,16 @@ export async function dispatchPushBatch(sender: PushSender = send) {
   return jobs.length;
 }
 
+export async function cleanupPushBookkeeping(): Promise<void> {
+  // Delivery bookkeeping is short lived; ticket audit remains untouched.
+  await db.$executeRaw`DELETE FROM "PushDelivery" WHERE id IN (
+          SELECT d.id FROM "PushDelivery" d JOIN "PushSubscription" s ON s.id=d."subscriptionId"
+          WHERE s."organizationId"=${APP_ORGANIZATION_ID} AND d."createdAt"<CURRENT_TIMESTAMP-INTERVAL '7 days' LIMIT 1000)`;
+  await db.$executeRaw`DELETE FROM "PushSubscription" WHERE id IN (
+          SELECT id FROM "PushSubscription" WHERE "organizationId"=${APP_ORGANIZATION_ID}
+          AND NOT active AND "updatedAt"<CURRENT_TIMESTAMP-INTERVAL '7 days' LIMIT 1000)`;
+}
+
 export function startPushWorker() {
   if (process.env.NEXT_PHASE === 'phase-production-build') return;
   if (!pushConfig() || process.env.PUSH_WORKER_ENABLED === 'false') return;
@@ -167,13 +177,7 @@ export function startPushWorker() {
     try {
       await dispatchPushBatch();
       if (Date.now() - lastCleanup > 3600000) {
-        // Delivery bookkeeping is short lived; ticket audit remains untouched.
-        await db.$executeRaw`DELETE FROM "PushDelivery" WHERE id IN (
-          SELECT d.id FROM "PushDelivery" d JOIN "PushSubscription" s ON s.id=d."subscriptionId"
-          WHERE s."organizationId"=${APP_ORGANIZATION_ID} AND d."createdAt"<CURRENT_TIMESTAMP-INTERVAL '7 days' LIMIT 1000)`;
-        await db.$executeRaw`DELETE FROM "PushSubscription" WHERE id IN (
-          SELECT id FROM "PushSubscription" WHERE "organizationId"=${APP_ORGANIZATION_ID}
-          AND NOT active AND "updatedAt"<CURRENT_TIMESTAMP-INTERVAL '7 days' LIMIT 1000)`;
+        await cleanupPushBookkeeping();
         lastCleanup = Date.now();
       }
     } catch {
