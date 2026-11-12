@@ -63,7 +63,7 @@ test('arquivo disfarçado, grande demais ou gigante em pixels é recusado', asyn
       message: 'Envie uma imagem JPEG, PNG ou WebP.',
     });
   await assert.rejects(processAuthorizationPhoto(Buffer.alloc(MAX_PHOTO_BYTES + 1)), {
-    message: 'A foto passa de 5 MB. Tire um print menor ou reduza a imagem.',
+    message: 'A foto passa de 4 MB. Tire um print menor ou reduza a imagem.',
   });
   const giant = await sharp({
     limitInputPixels: false,
@@ -246,4 +246,37 @@ test('PNG válido abaixo de 5 MB com transparência cabe no limite de guarda ap�
     processed,
   );
   assert.ok(await authorizationPhoto(f.admin, movement.id));
+});
+
+test('print de tela com texto fica até 400 KB', async () => {
+  const rectangles = Array.from(
+    { length: 90 },
+    (_, i) =>
+      `<rect x="40" y="${40 + i * 26}" width="${400 + (i % 7) * 85}" height="9" fill="#222"/>`,
+  ).join('');
+  const png = await sharp(
+    Buffer.from(
+      `<svg width="1170" height="2532"><rect width="100%" height="100%" fill="white"/>${rectangles}</svg>`,
+    ),
+  )
+    .png()
+    .toBuffer();
+  const result = await processAuthorizationPhoto(png);
+  assert.ok(result.size <= 400 * 1024);
+  assert.equal((await sharp(result.data).metadata()).format, 'webp');
+});
+test('foto detalhada reduz qualidade ou tamanho para atingir 400 KB', async () => {
+  const raw = Buffer.alloc(1600 * 1600 * 3);
+  let seed = 0x12345678;
+  for (let i = 0; i < raw.length; i++) {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    raw[i] = seed >>> 24;
+  }
+  const jpeg = await sharp(raw, { raw: { width: 1600, height: 1600, channels: 3 } })
+    .jpeg({ quality: 80 })
+    .toBuffer();
+  const result = await processAuthorizationPhoto(jpeg);
+  assert.ok(result.size <= 400 * 1024, `WebP ficou com ${result.size} bytes`);
 });

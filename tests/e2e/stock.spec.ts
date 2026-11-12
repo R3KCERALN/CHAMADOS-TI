@@ -126,6 +126,14 @@ test('estoque no celular: pegar ferramenta, usar material no chamado e fora dele
   await card.getByRole('link', { name: 'Usar fora de chamado' }).click();
   await page.getByLabel('Quantidade', { exact: true }).fill('1');
   await page.getByLabel('Foto da autorização').setInputFiles({
+    name: 'autorizacao.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from('arquivo de teste sem imagem'),
+  });
+  await page.getByRole('button', { name: 'Registrar uso', exact: true }).click();
+  await expect(page.locator('form').getByRole('alert')).toHaveText('Envie uma imagem JPEG, PNG ou WebP.');
+  await expect(page.getByRole('button', { name: 'Registrar uso', exact: true })).toBeEnabled();
+  await page.getByLabel('Foto da autorização').setInputFiles({
     name: 'autorizacao.png',
     mimeType: 'image/png',
     buffer: await sharp({ create: { width: 300, height: 200, channels: 3, background: '#ffffff' } })
