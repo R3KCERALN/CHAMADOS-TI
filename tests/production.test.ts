@@ -169,3 +169,42 @@ test('polling usa 30 s em produção e 5 s fora dela', async () => {
     assert.equal(result.trim(), interval);
   }
 });
+
+test('segredo agendado recusa espaços e caracteres incompatíveis com cabeçalhos', async () => {
+  const { scheduledAuthorized } = await import('../src/lib/scheduled-run');
+  for (const secret of [
+    ' '.repeat(32),
+    'x'.repeat(32) + '\n',
+    'x'.repeat(16) + ' ' + 'x'.repeat(16),
+  ]) {
+    assert.throws(() =>
+      validateProductionConfig({ ...valid, APP_HOSTING: 'vercel', CRON_SECRET: secret }),
+    );
+    assert.equal(scheduledAuthorized(`Bearer ${secret}`, secret), false);
+  }
+});
+test('Vercel mantém exigência de cada campo VAPID', () => {
+  for (const field of ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'])
+    assert.throws(() =>
+      validateProductionConfig({
+        ...valid,
+        APP_HOSTING: 'vercel',
+        CRON_SECRET: 'fake-test-secret-'.repeat(3),
+        [field]: '',
+      }),
+    );
+});
+test('limite JSON recusa Content-Length acima de 256 KiB e permite stream sem tamanho', async () => {
+  const { verifyJsonContentLength } = await import('../src/lib/request-size');
+  assert.throws(
+    () => verifyJsonContentLength(new Headers({ 'content-length': String(256 * 1024 + 1) })),
+    { status: 413 },
+  );
+  assert.throws(() => verifyJsonContentLength(new Headers({ 'content-length': '-1' })), {
+    status: 413,
+  });
+  assert.doesNotThrow(() =>
+    verifyJsonContentLength(new Headers({ 'content-length': String(256 * 1024) })),
+  );
+  assert.doesNotThrow(() => verifyJsonContentLength(new Headers()));
+});

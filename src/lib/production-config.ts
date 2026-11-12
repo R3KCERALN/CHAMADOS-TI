@@ -1,5 +1,5 @@
 import { pushConfig } from './push-config';
-import { isVercel } from './hosting';
+import { isVercel, validCronSecret } from './hosting';
 
 // NODE_ENV=production also serves local builds; APP_ENV explicitly selects VPS rules.
 export function validateProductionConfig(env: Record<string, string | undefined> = process.env) {
@@ -29,8 +29,10 @@ export function validateProductionConfig(env: Record<string, string | undefined>
   if (env.COOKIE_SECURE !== 'true' || env.SEED_DEMO === 'true')
     throw new Error('Production requires secure cookies and forbids demo seeds');
   if (isVercel(env)) {
-    if ((env.CRON_SECRET?.length ?? 0) < 32)
-      throw new Error('Vercel hosting requires CRON_SECRET with at least 32 characters');
+    if (!validCronSecret(env.CRON_SECRET))
+      throw new Error(
+        'Vercel hosting requires CRON_SECRET with at least 32 printable characters without spaces',
+      );
     if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT)
       throw new Error('Production requires VAPID configuration');
     return;

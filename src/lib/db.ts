@@ -19,6 +19,7 @@ export function databasePoolConfig(
       const url = new URL(env.DATABASE_URL!);
       // pg URL SSL options override the explicit ssl object, including its trusted CA.
       for (const key of [
+        'ssl',
         'sslmode',
         'sslrootcert',
         'sslcert',

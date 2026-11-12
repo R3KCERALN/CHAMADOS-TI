@@ -5,7 +5,7 @@
 **Goal:** Run the Central de Suporte on Vercel Hobby (app) and Supabase Free (PostgreSQL) without changing business rules, staying within the free limits for 15 concurrent people.
 
 **Architecture:** An explicit hosting mode (`APP_HOSTING=vercel`) replaces what the VPS did:
-- `setInterval` workers become `after()` plus a scheduled POST every 15 min;
+- `setInterval` workers become `after()` plus a scheduled GET every 15 min;
 - the Caddy client IP becomes the IP Vercel provides;
 - the Caddy headers and limits move into the app.
 
@@ -18,8 +18,8 @@ The database keeps the owner/`central_app` split. It also closes the Supabase pu
 ## Global Constraints
 
 - Hosting mode is `APP_HOSTING=vercel`. Without it, the current VPS/local behavior must stay byte-for-byte the same in effect: `setInterval` workers, `x-client-ip`, `PUSH_WORKER_ENABLED`.
-- The scheduled endpoint is `POST /api/operacao/agendada`. It authenticates with `Authorization: Bearer <CRON_SECRET>`, compared in constant time. `CRON_SECRET` has at least 32 characters. There is no session and no Origin check.
-- Ruling, a deviation from the spec: the spec assumed the scheduler only calls with GET. Vercel Schedules default to POST (`requestMethod`), so the endpoint is POST and the "never GET" rule stays intact. The AGENTS.md exception covers only replacing Origin with the bearer secret on this one route.
+- The scheduled endpoint is `GET /api/operacao/agendada`. It authenticates with `Authorization: Bearer <CRON_SECRET>`, compared in constant time. `CRON_SECRET` has at least 32 characters. There is no session and no Origin check.
+- Ruling (supersedes the original POST ruling): use GET as required by the approved spec, with explicit `requestMethod: GET`. Vercel Schedules supports both methods. AGENTS.md documents this authenticated GET mutation exception. See progress.md for rationale and cost.
 - Schedule: `*/15 * * * *` in `vercel.json` `schedules`, not the legacy `crons`. Region `["gru1"]`.
 - Polling is `30000` ms when `APP_ENV=production` and `5000` ms otherwise.
 - Photo limits:
@@ -34,7 +34,7 @@ The database keeps the owner/`central_app` split. It also closes the Supabase pu
 - Pool: in Vercel mode `max: 2` and no `statement_timeout` client option. `statement_timeout` is set on the role as `30s`.
 - Supabase public API roles default to `anon,authenticated`, configurable through `PUBLIC_API_ROLES`. They lose all privileges on `public`, current and default.
 - Production env vars live only in the Vercel **Production** environment. Previews never get the production `DATABASE_URL`.
-- The JSON API body cap the spec asks for is already met: `src/app/api/push/subscriptions/route.ts` stops at 4096 bytes and there is no other JSON POST. No change is needed.
+- JSON API: `src/app/api/push/subscriptions/route.ts` retains the 4096-byte streaming cap (including chunked bodies) and rejects Content-Length above 256 KiB before reading/authentication, matching the spec.
 - AGENTS.md rules stay in force: tests only on `central_test_*` through `npm test`, Server Actions with Origin checks, organization taken from the actor, append-only history, incremental migrations. No new migration is expected in this plan.
 
 ## Review Focus
@@ -112,12 +112,12 @@ The database keeps the owner/`central_app` split. It also closes the Supabase pu
     - always runs at least one batch;
     - then `cleanupPushBookkeeping()`, `purgeExpiredPhotos(now)` and `SELECT pg_database_size(current_database())`.
   - `schedulePushDispatch(): void`. In Vercel mode it calls `after(() => dispatchPushBatch().catch(() => console.error('push_dispatch_failed')))`; otherwise it does nothing, because the persistent worker handles it.
-  - Route `POST`:
+  - Route `GET`:
     - 401 with an empty body when not authorized;
     - otherwise runs the maintenance, logs one line `scheduled_run pushJobs=… photosPurged=… databaseBytes=…`, and returns 200 JSON with the counts;
     - `Cache-Control: no-store`;
     - `export const maxDuration = 300`.
-- `vercel.json`: `{"$schema":"https://openapi.vercel.sh/vercel.json","regions":["gru1"],"schedules":{"manutencao":{"schedule":"*/15 * * * *","path":"/api/operacao/agendada","requestMethod":"POST"}}}`.
+- `vercel.json`: `{"$schema":"https://openapi.vercel.sh/vercel.json","regions":["gru1"],"schedules":{"manutencao":{"schedule":"*/15 * * * *","path":"/api/operacao/agendada","requestMethod":"GET"}}}`.
 - `src/instrumentation.ts`: when `isVercel()`, skip `startPushWorker()` and `startStockMaintenance()`. Validation is unchanged.
 
 - [ ] **Step 1: Write the failing tests** in `tests/scheduled.test.ts`. Use the existing outbox fixtures and fake sender patterns from `tests/notifications.test.ts`.
@@ -254,7 +254,7 @@ The database keeps the owner/`central_app` split. It also closes the Supabase pu
 - [ ] **Step 2:** In AGENTS.md, update:
   - the production target;
   - the "Polling 5 s" line to "5 s em desenvolvimento, 30 s em produção";
-  - the worker line to "outbox + `after()` + `POST /api/operacao/agendada` (Bearer CRON_SECRET) na Vercel; `setInterval` só fora dela";
+  - the worker line to "outbox + `after()` + `GET /api/operacao/agendada` (Bearer CRON_SECRET) na Vercel; `setInterval` só fora dela";
   - the mutation exception list to add that route's bearer-instead-of-Origin rule.
 - [ ] **Step 3:** `npm run lint` exits 0.
 - [ ] **Step 4:** Commit `docs(deploy): operação na Vercel e Supabase`.
@@ -275,7 +275,7 @@ This task touches the user's accounts and production. The controller runs it inl
   - open a ticket;
   - a push is received on a phone;
   - an off-ticket photo is sent from a phone (and a real chat screenshot is legible after the 400 KB encode);
-  - `curl -X POST /api/operacao/agendada` without the secret returns 401;
+  - `curl -X GET /api/operacao/agendada` without the secret returns 401;
   - the scheduled run appears in the Vercel logs within 30 min;
   - `curl -I /_next/image?...` returns 4xx;
   - a REST call with the `anon` key gets no data;

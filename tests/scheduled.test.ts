@@ -91,9 +91,10 @@ test('rodada envia outbox, expira foto e lease impede envio concorrente duplicad
   };
   await Promise.all([dispatchPushBatch(fake), dispatchPushBatch(fake)]);
   assert.equal(sent, 1);
+  // The replay must already be eligible, independently of client/database clock precision.
   await db.pushDelivery.update({
     where: { id: delivery.id },
-    data: { status: 'PENDING', availableAt: new Date() },
+    data: { status: 'PENDING', availableAt: new Date(0) },
   });
   const result = await runScheduledMaintenance({
     dispatch: () => dispatchPushBatch(fake),

@@ -20,23 +20,27 @@ test('grants fecham API pública atual e futura e preservam app sem DDL nem alte
     await owner.query(
       "CREATE FUNCTION central_test_public_probe() RETURNS integer LANGUAGE sql AS 'SELECT 1'",
     );
-    const result = spawnSync(process.execPath, ['ops/database.mjs', 'grant'], {
-      env: {
-        ...process.env,
-        POSTGRES_HOST: url.hostname,
-        POSTGRES_PORT: url.port || '5432',
-        POSTGRES_USER: decodeURIComponent(url.username),
-        POSTGRES_PASSWORD: decodeURIComponent(url.password),
-        POSTGRES_DB: url.pathname.slice(1),
-        POSTGRES_SSL: 'disable',
-        APP_DB_USER: 'central_test_api_app',
-        APP_DB_PASSWORD: 'fake-test-only-password-1234567890',
-        PUBLIC_API_ROLES: 'central_test_anon',
-      },
-      encoding: 'utf8',
-      timeout: 15000,
-    });
+    const grant = (roles: string) =>
+      spawnSync(process.execPath, ['ops/database.mjs', 'grant'], {
+        env: {
+          ...process.env,
+          POSTGRES_HOST: url.hostname,
+          POSTGRES_PORT: url.port || '5432',
+          POSTGRES_USER: decodeURIComponent(url.username),
+          POSTGRES_PASSWORD: decodeURIComponent(url.password),
+          POSTGRES_DB: url.pathname.slice(1),
+          POSTGRES_SSL: 'disable',
+          APP_DB_USER: 'central_test_api_app',
+          APP_DB_PASSWORD: 'fake-test-only-password-1234567890',
+          PUBLIC_API_ROLES: roles,
+        },
+        encoding: 'utf8',
+        timeout: 15000,
+      });
+    const result = grant('central_test_anon');
     assert.equal(result.status, 0, result.stderr);
+    const defaults = grant('');
+    assert.equal(defaults.status, 0, defaults.stderr);
     const {
       rows: [rights],
     } = await owner.query(`SELECT
@@ -97,4 +101,20 @@ test('pool Vercel usa duas conexões e CA configurada sem perder verificação T
   const local = databasePoolConfig({ APP_ENV: 'production' });
   assert.equal(local.max, 10);
   assert.equal(local.statement_timeout, 30000);
+});
+
+test('parâmetro ssl na URL não sobrescreve CA nem desativa TLS no driver', async () => {
+  const { databasePoolConfig } = await import('../src/lib/db');
+  for (const query of ['ssl=0', 'ssl=true']) {
+    const config = databasePoolConfig({
+      APP_HOSTING: 'vercel',
+      DATABASE_SSL_CA: 'fake-test-only-ca',
+      DATABASE_URL: `postgresql://fake:fake@db.example.invalid:6543/postgres?${query}`,
+    });
+    const client = new Client(config) as unknown as { connectionParameters: { ssl: unknown } };
+    assert.deepEqual(client.connectionParameters.ssl, {
+      ca: 'fake-test-only-ca',
+      rejectUnauthorized: true,
+    });
+  }
 });

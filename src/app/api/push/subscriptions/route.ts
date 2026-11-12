@@ -1,3 +1,4 @@
+import { verifyJsonContentLength } from '@/lib/request-size';
 import { operationalSession, privateHeaders, apiError, verifyOrigin } from '@/lib/api-auth';
 import { pushConfig } from '@/lib/push-config';
 import { saveSubscription, removeSubscription, sessionDigest } from '@/lib/push-subscriptions';
@@ -31,6 +32,7 @@ export async function GET() {
 }
 async function mutate(request: Request, remove: boolean) {
   try {
+    verifyJsonContentLength(request.headers);
     verifyOrigin(request.headers.get('origin'));
     const { user, token } = await operationalSession({ allowManager: true });
     if (!remove && !pushConfig()) throw new AppError('Notificações ainda não configuradas.', 503);

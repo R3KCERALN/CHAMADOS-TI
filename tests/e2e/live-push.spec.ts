@@ -125,7 +125,26 @@ test('endpoints exigem autenticação/origem; inscrição não aceita terceiro; 
 }) => {
   expect((await request.get('/api/operacao/revisao')).status()).toBe(401);
   expect((await request.get('/api/push/subscriptions')).status()).toBe(401);
+  for (const method of ['POST', 'DELETE']) {
+    expect(
+      (
+        await request.fetch('/api/push/subscriptions', {
+          method,
+          data: 'x'.repeat(256 * 1024 + 1),
+          headers: { 'content-type': 'application/json', Origin: 'http://localhost:3100' },
+        })
+      ).status(),
+    ).toBe(413);
+  }
   const context = await session(browser, tech);
+  expect(
+    (
+      await context.request.post('/api/push/subscriptions', {
+        data: 'x'.repeat(4097),
+        headers: { 'content-type': 'application/json', Origin: 'http://localhost:3100' },
+      })
+    ).status(),
+  ).toBe(413);
   const key = createECDH('prime256v1');
   key.generateKeys();
   const input = {

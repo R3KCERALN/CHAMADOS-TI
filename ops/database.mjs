@@ -33,7 +33,7 @@ if (ssl === 'verify') {
   url.searchParams.set('sslmode', 'verify-full');
   url.searchParams.set('sslrootcert', resolve(ca));
 }
-const publicRoles = (process.env.PUBLIC_API_ROLES ?? 'anon,authenticated')
+const publicRoles = (process.env.PUBLIC_API_ROLES || 'anon,authenticated')
   .split(',')
   .map((r) => r.trim());
 if (

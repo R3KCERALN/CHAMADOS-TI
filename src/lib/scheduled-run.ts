@@ -1,11 +1,12 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
+import { validCronSecret } from './hosting';
 import { db } from './db';
 import { cleanupPushBookkeeping, dispatchPushBatch } from './push-worker';
 import { purgeExpiredPhotos } from './stock-review';
 
 export function scheduledAuthorized(authorization: string | null, secret?: string): boolean {
-  if (!secret || secret.length < 32 || !authorization) return false;
+  if (!validCronSecret(secret) || !authorization) return false;
   const digest = (value: string) => createHash('sha256').update(value).digest();
   return timingSafeEqual(digest(authorization), digest(`Bearer ${secret}`));
 }

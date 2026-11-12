@@ -10,3 +10,8 @@ export function loginAddress(headers: Headers, env: Env = process.env): string |
   if (!isVercel(env)) return headers.get('x-client-ip');
   return headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null;
 }
+
+// Bearer values must survive HTTP header serialization without trimming or control characters.
+export function validCronSecret(secret: string | undefined): secret is string {
+  return !!secret && secret.length >= 32 && /^[\x21-\x7e]+$/.test(secret);
+}
