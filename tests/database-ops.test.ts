@@ -86,6 +86,63 @@ test('grants fecham API pública atual e futura e preservam app sem DDL nem alte
   }
 });
 
+test('grant reexecuta com dono sem SUPERUSER, como o postgres do Supabase', async () => {
+  const url = new URL(process.env.DATABASE_URL!);
+  assert.match(url.pathname, /^\/central_test_/);
+  const admin = new Client({ connectionString: url.href });
+  await admin.connect();
+  const ownerRole = 'central_test_ops_owner';
+  const appRole = 'central_test_ops_app';
+  const ownerPassword = 'fake-test-only-owner-1234567890';
+  try {
+    await admin.query(
+      // Same attributes as Supabase's postgres owner: no SUPERUSER, but CREATEDB/CREATEROLE/REPLICATION/BYPASSRLS.
+      `CREATE ROLE ${ownerRole} LOGIN NOSUPERUSER CREATEDB CREATEROLE REPLICATION BYPASSRLS PASSWORD '${ownerPassword}'`,
+    );
+    // Membership grants ownership of the migrated objects; SUPERUSER is never inherited.
+    const {
+      rows: [current],
+    } = await admin.query('SELECT quote_ident(current_user) AS name');
+    await admin.query(`GRANT ${current.name} TO ${ownerRole}`);
+    for (const name of ['log_min_error_statement', 'log_statement', 'log_min_messages'])
+      await admin.query(`GRANT SET ON PARAMETER ${name} TO ${ownerRole}`);
+    const grant = () =>
+      spawnSync(process.execPath, ['ops/database.mjs', 'grant'], {
+        env: {
+          ...process.env,
+          POSTGRES_HOST: url.hostname,
+          POSTGRES_PORT: url.port || '5432',
+          POSTGRES_USER: ownerRole,
+          POSTGRES_PASSWORD: ownerPassword,
+          POSTGRES_DB: url.pathname.slice(1),
+          POSTGRES_SSL: 'disable',
+          APP_DB_USER: appRole,
+          APP_DB_PASSWORD: 'fake-test-only-password-1234567890',
+          PUBLIC_API_ROLES: '',
+        },
+        encoding: 'utf8',
+        timeout: 15000,
+      });
+    assert.equal(grant().status, 0, 'primeira execução cria o papel');
+    assert.equal(grant().status, 0, 'reexecução altera o papel existente');
+    const {
+      rows: [role],
+    } = await admin.query('SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname=$1', [
+      appRole,
+    ]);
+    assert.deepEqual(role, { rolsuper: false, rolbypassrls: false });
+  } finally {
+    for (const role of [appRole, ownerRole]) {
+      if (!(await admin.query('SELECT 1 FROM pg_roles WHERE rolname=$1', [role])).rowCount)
+        continue;
+      await admin.query(`REASSIGN OWNED BY ${role} TO CURRENT_USER`);
+      await admin.query(`DROP OWNED BY ${role}`);
+      await admin.query(`DROP ROLE ${role}`);
+    }
+    await admin.end();
+  }
+});
+
 test('pool Vercel usa duas conexões e CA configurada sem perder verificação TLS', async () => {
   const { databasePoolConfig } = await import('../src/lib/db');
   const config = databasePoolConfig({

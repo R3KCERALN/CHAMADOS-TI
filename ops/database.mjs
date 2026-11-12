@@ -81,9 +81,14 @@ try {
   ]);
   await client.query('SELECT pg_advisory_xact_lock(817215)');
   const exists = await client.query('SELECT 1 FROM pg_roles WHERE rolname=$1', [user]);
+  // PostgreSQL 17 lets only superusers name SUPERUSER in ALTER ROLE; managed owners (Supabase) are not.
   await client.query(
-    `${exists.rowCount ? 'ALTER' : 'CREATE'} ROLE ${quoted.role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD ${quoted.password}`,
+    `${exists.rowCount ? 'ALTER' : 'CREATE'} ROLE ${quoted.role} LOGIN ${exists.rowCount ? '' : 'NOSUPERUSER '}NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD ${quoted.password}`,
   );
+  const {
+    rows: [attributes],
+  } = await client.query('SELECT rolsuper FROM pg_roles WHERE rolname=$1', [user]);
+  if (attributes.rolsuper) throw new Error('Application role must not be superuser');
   await client.query(`ALTER ROLE ${quoted.role} SET statement_timeout = '30s'`);
   // PUBLIC privileges are inherited by anon/authenticated; direct REVOKEs alone are insufficient.
   await client.query(`REVOKE ALL ON SCHEMA public FROM PUBLIC`);
