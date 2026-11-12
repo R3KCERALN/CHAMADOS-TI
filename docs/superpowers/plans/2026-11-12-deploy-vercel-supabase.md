@@ -264,10 +264,11 @@ The database keeps the owner/`central_app` split. It also closes the Supabase pu
 This task touches the user's accounts and production. The controller runs it inline, not a subagent, and asks before every outward action.
 
 - [ ] **Step 1:** Full validation on the branch: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`. All must pass. Then merge to `main` per the user's go-ahead.
+- [ ] **Step 1b (before any CLI call that touches an account): confirm the CLI identities.** The user's Vercel and Supabase CLIs may still be logged into another project's accounts. Do not run `vercel link`, `vercel env`, `vercel deploy`, `supabase link` or any `supabase projects`/`db` command until the user confirms the right accounts. The user logs out and in again themselves (`! npx vercel logout`, `! npx vercel login`, `! npx supabase logout`, `! npx supabase login`). Then check identity with `npx vercel whoami` and the Supabase dashboard account, and have the user confirm both names. Never list or open the other account's projects, and never reuse a token or env var from the other project. Also check that no `.vercel/` directory, `VERCEL_*` or `SUPABASE_*` environment variable points at the old project.
 - [ ] **Step 2:** The user creates the Supabase project (`sa-east-1`, a strong DB password kept by the user) and the Vercel account. The user logs in with `! npx vercel login` and `! npx supabase login`. Never print secrets in the session. Env values go to Vercel through `vercel env add … production`, typed by the user or piped from a local file the user controls.
 - [ ] **Step 3:** In the Supabase dashboard, turn off the Data API. Check whether the app role can get `BYPASSRLS` and record the result for Task 6.
 - [ ] **Step 4:** From the developer machine, with the session pooler and `POSTGRES_SSL=verify` plus the Supabase CA file: run `node ops/database.mjs migrate`, then `bootstrap` once. Remove `INITIAL_ADMIN_PASSWORD` afterwards.
-- [ ] **Step 5:** `vercel link`. Set Production-only env vars. Confirm that Fluid compute is on and that Git production auto-deploy is off. Then `vercel deploy --prod`.
+- [ ] **Step 5:** `vercel link` (add `.vercel` to `.gitignore` first, since the link file holds project ids). Set Production-only env vars. Confirm that Fluid compute is on and that Git production auto-deploy is off. Then `vercel deploy --prod`.
 - [ ] **Step 6:** Smoke checks, each recorded with its result:
   - `GET /api/health` returns 200;
   - login and change the mandatory password;
