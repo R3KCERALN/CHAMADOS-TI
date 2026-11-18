@@ -39,6 +39,7 @@ export const eventLabels = {
   LOCALIZACAO_ALTERADA: 'Localização corrigida',
   COMPLEXIDADE_ALTERADA: 'Complexidade alterada',
   EQUIPE_ALTERADA: 'Equipe alterada',
+  VEICULO_ALTERADO: 'Veículo alterado',
 };
 export const formatDate = (date: Date) =>
   new Intl.DateTimeFormat('pt-BR', {
