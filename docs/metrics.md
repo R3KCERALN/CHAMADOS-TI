@@ -117,7 +117,7 @@ Nomes de Company/Unit vêm dos cadastros atuais; localização do Ticket pode se
 
 ## Equipes — V1.3
 
-O sistema tem duas equipes técnicas (TI e Elétrica). Cada chamado pertence a uma equipe e o CSV traz a coluna **Equipe**, logo depois do número.
+O sistema tem quatro equipes técnicas (TI, Elétrica, Frota e Obras). Cada chamado pertence a uma equipe e o CSV traz a coluna **Equipe**, logo depois do número.
 
 - **Filtro de equipe** (parâmetro `team`): usa a **equipe atual do chamado**, combinado com os demais filtros e sempre limitado à organização do ator. Vale para panorama, filiais, consulta de chamados, tela Equipe e CSV.
 - **Mover de equipe** devolve o chamado a NOVO, sem responsável, e registra `EQUIPE_ALTERADA` com o status anterior e NOVO. O intervalo anterior à mudança continua no histórico do chamado, portanto tempos de espera e ativo permanecem disponíveis. Apoios são mantidos.

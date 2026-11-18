@@ -4,6 +4,8 @@ import { impactLabels } from '@/lib/labels';
 const teamHelp: Record<string, string> = {
   TI: 'Computador, sistema, internet, impressora',
   ELETRICA: 'Tomada, iluminação, disjuntor, fiação',
+  FROTA: 'Carro, moto, caminhão: revisão, pneu, freio, pane',
+  OBRAS: 'Reforma, pintura, alvenaria, vazamento, telhado',
 };
 export function TicketForm({
   children,

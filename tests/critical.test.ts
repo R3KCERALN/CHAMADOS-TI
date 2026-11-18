@@ -1014,7 +1014,7 @@ test('aviso de equipe sem responsável de estoque', async () => {
     teamId: await teamId(org.id, 'TI'),
   });
   const names = async () => (await teamsWithoutStockKeeper(org.id)).map((t) => t.name).sort();
-  assert.deepEqual(await names(), ['Elétrica', 'TI']);
+  assert.deepEqual(await names(), ['Elétrica', 'Frota', 'Obras', 'TI']);
   await service.updateUser(orgAdmin.id, orgTech.id, {
     name: orgTech.name,
     username: orgTech.username,
@@ -1025,9 +1025,9 @@ test('aviso de equipe sem responsável de estoque', async () => {
     active: true,
     stockKeeper: true,
   });
-  assert.deepEqual(await names(), ['Elétrica']);
+  assert.deepEqual(await names(), ['Elétrica', 'Frota', 'Obras']);
   await db.user.update({ where: { id: orgTech.id }, data: { active: false } });
-  assert.deepEqual(await names(), ['Elétrica', 'TI']);
+  assert.deepEqual(await names(), ['Elétrica', 'Frota', 'Obras', 'TI']);
 });
 test('stockActor aplica papéis e a marca de responsável', async () => {
   const keeperTech = await makeUser('TI', { stockKeeper: true });

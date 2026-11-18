@@ -4,7 +4,7 @@
 
 ```text
 Organization (grupo/cliente da instalação)
-├── Team (equipe técnica: TI e Elétrica)
+├── Team (equipe técnica: TI, Elétrica, Frota e Obras)
 └── Company (pessoa jurídica / CNPJ; “Filial” nesta interface)
     └── Unit (local físico opcional; “Unidade”)
 
@@ -42,7 +42,7 @@ Não há exclusão física na interface. Desativar Company/Unit mantém referên
 
 ## Equipes
 
-`Team` é uma tabela por organização (`organizationId`, `key` TI ou ELETRICA, `name`, `active`), única por organização e chave. O trigger `Organization_create_teams` (função `create_organization_teams`) cria as equipes “TI” e “Elétrica” em **toda** Organization inserida; a migration `202611100001_teams` também as cria para as organizações existentes. Não há cadastro de equipes na interface.
+`Team` é uma tabela por organização (`organizationId`, `key` TI, ELETRICA, FROTA ou OBRAS, `name`, `active`), única por organização e chave. O trigger `Organization_create_teams` (função `create_organization_teams`) cria as equipes “TI”, “Elétrica”, “Frota” e “Obras” em **toda** Organization inserida; as migrations `202611100001_teams` (TI e Elétrica) e `202611180001_frota_obras_teams` (Frota e Obras) também as criam para as organizações existentes. Não há cadastro de equipes na interface.
 
 - `User.teamId`: obrigatório para o perfil `TI` (exibido como “Técnico”), nulo para ADMIN, GESTOR e FUNCIONARIO.
 - `Ticket.teamId`: obrigatório; os chamados anteriores à migration `202611100002_ticket_teams` foram atribuídos à TI, sem reescrever eventos. `Category.teamId` define a equipe da categoria, e o nome é único por organização e equipe.

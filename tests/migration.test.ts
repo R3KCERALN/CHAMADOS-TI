@@ -69,11 +69,13 @@ test('migration de equipes cria TI/Elétrica por organização e coloca técnico
     const teams = await client.query(
       'SELECT "organizationId", key, name FROM "Team" ORDER BY "organizationId", key',
     );
-    assert.deepEqual(teams.rows.map((r) => [r.key, r.name]).slice(0, 2), [
+    assert.deepEqual(teams.rows.map((r) => [r.key, r.name]).slice(0, 4), [
       ['ELETRICA', 'Elétrica'],
+      ['FROTA', 'Frota'],
+      ['OBRAS', 'Obras'],
       ['TI', 'TI'],
     ]);
-    assert.equal(teams.rowCount, 4);
+    assert.equal(teams.rowCount, 8);
     const tech = (
       await client.query(
         'SELECT t.key FROM "User" u JOIN "Team" t ON t.id=u."teamId" WHERE u.id=$1',
@@ -92,7 +94,13 @@ test('migration de equipes cria TI/Elétrica por organização e coloca técnico
     assert.equal(
       (await client.query(`SELECT count(*) FROM "Team" WHERE "organizationId"='org-nova'`)).rows[0]
         .count,
-      '2',
+      '4',
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO "Team"(id,"organizationId","key",name) VALUES ('team-outra','org-nova','OUTRA','Outra')`,
+      ),
+      /check/i,
     );
     await assert.rejects(
       client.query(`UPDATE "User" SET "teamId"=NULL WHERE id='legacy-tech'`),
