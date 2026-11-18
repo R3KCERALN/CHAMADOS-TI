@@ -66,7 +66,7 @@
 
 ---
 
-### Tarefa 1: equipes Frota e Obras
+### Task 1: equipes Frota e Obras
 
 **Arquivos:**
 - Criar: `prisma/migrations/202611180001_frota_obras_teams/migration.sql`
@@ -90,7 +90,7 @@
 - [ ] **Passo 5:** rodar `npm test` e o typecheck. Tudo PASSA, inclusive os testes que já filtravam por equipe.
 - [ ] **Passo 6: commit** `feat(frota): equipes Frota e Obras`.
 
-### Tarefa 2: tabela de veículos e serviço de cadastro
+### Task 2: tabela de veículos e serviço de cadastro
 
 **Arquivos:**
 - Criar: `prisma/migrations/202611180002_vehicles/migration.sql`, `src/lib/vehicle-service.ts`, `tests/vehicles.test.ts`
@@ -145,7 +145,7 @@
 - [ ] **Passo 5:** rodar `npm test`. PASSA.
 - [ ] **Passo 6: commit** `feat(frota): cadastro de veículos no banco e serviço`.
 
-### Tarefa 3: tela `/admin/veiculos`
+### Task 3: tela `/admin/veiculos`
 
 **Arquivos:**
 - Criar: `src/app/(private)/admin/veiculos/page.tsx`
@@ -166,7 +166,7 @@
 - [ ] **Passo 3:** rodar o e2e e o `npm test`. PASSA.
 - [ ] **Passo 4: commit** `feat(frota): tela de cadastro de veículos`.
 
-### Tarefa 4: regras do chamado com veículo
+### Task 4: regras do chamado com veículo
 
 **Arquivos:**
 - Modificar: `src/lib/validation.ts` (`ticketSchema.vehicleId: z.string().max(100).nullable().optional()`), `src/lib/services.ts` (`createTicket`, `changeStatus`, `moveTicketTeam`, `getTicket` incluindo `vehicle: { select: { id, code, description, active } }`, nova `setTicketVehicle`)
@@ -205,7 +205,7 @@
 - [ ] **Passo 4:** rodar `npm test`. PASSA, inclusive os testes antigos de abertura, rápido e troca de equipe.
 - [ ] **Passo 5: commit** `feat(frota): chamado da Frota exige veículo`.
 
-### Tarefa 5: veículo nas telas do chamado
+### Task 5: veículo nas telas do chamado
 
 **Arquivos:**
 - Modificar: `src/components/ticket-form.tsx`, `src/app/(private)/chamados/novo/page.tsx`, `src/app/(private)/atendimento-rapido/page.tsx`, `src/app/(private)/chamados/[id]/page.tsx`, `src/app/actions.ts` (ler `vehicleId` nas actions de abertura e de atendimento rápido, e um novo intent `vehicle` na action do detalhe chamando `setTicketVehicle`), o texto do evento `VEICULO_ALTERADO` na linha do tempo (no mesmo lugar onde `CATEGORIA_ALTERADA` vira texto), `tests/e2e/`
@@ -226,7 +226,7 @@
 - [ ] **Passo 3:** rodar o e2e e o `npm test`. PASSA.
 - [ ] **Passo 4: commit** `feat(frota): veículo na abertura e no detalhe do chamado`.
 
-### Tarefa 6: histórico de veículos para ADMIN e GESTOR
+### Task 6: histórico de veículos para ADMIN e GESTOR
 
 **Arquivos:**
 - Criar: `src/lib/vehicle-analytics.ts`, `src/app/(private)/gestor/veiculos/page.tsx`, `src/app/(private)/gestor/veiculos/[id]/page.tsx`
@@ -263,7 +263,7 @@
 - [ ] **Passo 5:** rodar `npm test`. PASSA.
 - [ ] **Passo 6: commit** `feat(frota): histórico de veículos na gestão`.
 
-### Tarefa 7: dados de treino e fechamento
+### Task 7: dados de treino e fechamento
 
 **Arquivos:**
 - Modificar: `prisma/seed-demo.ts` (3 veículos, `demo.frota` na equipe FROTA, `demo.obras` em OBRAS e 4 chamados da Frota, um deles resolvido)
