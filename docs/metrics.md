@@ -134,3 +134,16 @@ O estoque é único por organização. As três coortes são independentes:
 - **Ferramentas fora do lugar:** ferramentas ativas atualmente com alguém, pela equipe atual do item, em ordem da retirada mais antiga. O tempo corrido usa um único instante de consulta. Período e equipe de quem usou não restringem esta coorte atual.
 
 CSV exporta todos os movimentos do período e seus snapshots de equipe, em transação repeatable-read e páginas de 500, com proteção contra fórmulas. O PDF usa os mesmos filtros e consultas, com limite explícito de 2.000 linhas por tabela e indicação de usar o CSV quando houver corte.
+
+## Veículos
+
+Telas `/gestor/veiculos` (lista) e `/gestor/veiculos/[id]` (histórico), só para ADMIN e GESTOR e sempre limitadas à organização do ator. Implementação: `src/lib/vehicle-analytics.ts`, com uma única consulta agrupada no PostgreSQL (veículo com `LEFT JOIN` nos chamados), sem consulta por veículo.
+
+- **Chamados no período:** contados pela **data de abertura** (`createdAt` em `[início, fim)`), não pela resolução.
+- **Veículo atual:** o chamado conta para o veículo que ele tem **agora** (`Ticket.vehicleId`). Se a placa for corrigida de A para B, o chamado deixa A e passa a contar em B, em todos os períodos; a troca fica no histórico do próprio chamado.
+- **Filtro de filial:** usa a filial **do veículo** (`Vehicle.companyId`), não a do chamado; `company=none` traz os veículos sem filial.
+- **Situação:** `ativos` (padrão), `inativos` ou `todos`. Outro valor é filtro inválido.
+- **Abertos agora:** chamados com status diferente de RESOLVIDO no momento da consulta, sem corte de período.
+- **Tempo total:** `resolvedAt − createdAt` em minutos, só para resolvidos; chamado aberto aparece como "—", nunca zero.
+- **Histórico:** número, abertura, categoria, situação, responsável final e tempo total, do mais recente ao mais antigo. Não traz descrição, solicitante, comentários nem fotos. Só o ADMIN tem link para o chamado; o GESTOR vê o número como texto, porque não acessa o detalhe operacional.
+- Ordem da lista: chamados no período (maior primeiro), depois código. 50 linhas por página.

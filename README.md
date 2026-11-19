@@ -109,6 +109,7 @@ A migration **202609180004_management** adicionou gestão. A nova migration incr
 - **Filiais — `/admin/filiais`**: organização atual, CNPJ validado localmente, criação, edição e ativação/desativação.
 - **Unidades — `/admin/unidades`**: subdivisões físicas opcionais, com filtro por filial.
 - **Gestão de filiais — `/gestor/filiais`**: comparação por volume, resoluções, backlog, tempos e categoria frequente; detalhe com navegação por unidade/categoria até os chamados.
+- **Veículos — `/gestor/veiculos`**: ADMIN e GESTOR veem chamados no período (pela data de abertura) e abertos agora por veículo, com filtro de filial do veículo e situação; o histórico de cada veículo lista os chamados, com link para o chamado só para ADMIN. Definições em `docs/metrics.md` § Veículos.
 - **Categorias — `/admin/categorias`**: criar, renomear, ativar e desativar. Categorias inativas permanecem em históricos e relatórios.
 - **Chamado — `/chamados/[id]`**: TI/ADMIN classificam categoria e complexidade; cada alteração gera evento. Funcionários continuam abrindo apenas com descrição e impacto.
 - **Fila — `/chamados`**: filtros todos/novos/meus/aguardando, categoria, setor, impacto e complexidade; busca por número, solicitante e descrição no servidor.
