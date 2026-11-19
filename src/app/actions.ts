@@ -174,6 +174,7 @@ export async function createTicketAction(_: FormState, form: FormData): Promise<
         requesterName: value(form, 'requesterName') || undefined,
         quick: value(form, 'quick') === 'true',
         teamId: value(form, 'teamId') || undefined,
+        vehicleId: value(form, 'vehicleId') || undefined,
       },
       value(form, 'requesterId') || undefined,
     );
@@ -203,6 +204,9 @@ export async function ticketAction(_: FormState, form: FormData): Promise<FormSt
           categoryId: value(form, 'categoryId') || null,
           complexity: value(form, 'complexity') || null,
         });
+        break;
+      case 'vehicle':
+        await service.setTicketVehicle(user.id, id, value(form, 'vehicleId'));
         break;
       case 'claim':
         await service.claimTicket(user.id, id);

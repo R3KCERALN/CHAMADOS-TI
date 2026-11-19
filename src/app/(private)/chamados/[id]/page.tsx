@@ -19,6 +19,8 @@ import { getTicket } from '@/lib/services';
 import { db } from '@/lib/db';
 import { locationOptions } from '@/lib/organization-service';
 import { LocationFields } from '@/components/location-fields';
+import { VehicleField } from '@/components/vehicle-field';
+import { vehicleOptions, vehicleLabel } from '@/lib/vehicle-service';
 import { organizationLabels as labels } from '@/lib/organization-labels';
 import { formatCnpj } from '@/lib/cnpj';
 import { AppError } from '@/lib/errors';
@@ -42,6 +44,20 @@ function teamMove(metadata: unknown, names: Map<string, string>) {
   const name = (teamId: unknown) =>
     (typeof teamId === 'string' && names.get(teamId)) || 'outra equipe';
   return `de ${name(previousTeamId)} para ${name(nextTeamId)}`;
+}
+// Vehicle ids are stored in the event metadata; the codes come from one batched lookup.
+function vehicleIdsOf(metadata: unknown) {
+  if (!metadata || typeof metadata !== 'object') return [];
+  const { previousVehicleId, nextVehicleId } = metadata as Record<string, unknown>;
+  return [previousVehicleId, nextVehicleId].filter((v): v is string => typeof v === 'string');
+}
+function vehicleChange(metadata: unknown, codes: Map<string, string>) {
+  const { previousVehicleId, nextVehicleId } = (
+    metadata && typeof metadata === 'object' ? metadata : {}
+  ) as Record<string, unknown>;
+  const code = (vehicleId: unknown) =>
+    typeof vehicleId === 'string' ? codes.get(vehicleId) || 'outro veículo' : 'sem veículo';
+  return `Veículo alterado de ${code(previousVehicleId)} para ${code(nextVehicleId)}`;
 }
 function Hidden({ id, intent }: { id: string; intent: string }) {
   return (
@@ -112,10 +128,30 @@ export default async function TicketPage({
   });
   const teamNames = new Map(teams.map((t) => [t.id, t.name]));
   // The principal or an ADMIN can send an unresolved ticket to the other (active) team.
-  const moveTarget =
+  const moveTargets =
     manage && ticket.status !== 'RESOLVIDO'
-      ? teams.find((t) => t.active && t.id !== ticket.teamId)
-      : undefined;
+      ? teams.filter((t) => t.active && t.id !== ticket.teamId)
+      : [];
+  const isFleet = ticket.team.key === 'FROTA';
+  // Whoever can reclassify can also fix the vehicle, while the ticket is not resolved.
+  const canSetVehicle = tech && isFleet && ticket.status !== 'RESOLVIDO';
+  const vehicleChoices = canSetVehicle
+    ? [
+        ...(await vehicleOptions(user.id)),
+        // The current vehicle stays visible and selectable even after it was deactivated.
+        ...(ticket.vehicle && !ticket.vehicle.active ? [ticket.vehicle] : []),
+      ].map((v) => ({ id: v.id, code: v.code, label: vehicleLabel(v) }))
+    : [];
+  const eventVehicleIds = [...new Set(ticket.events.flatMap((e) => vehicleIdsOf(e.metadata)))];
+  const vehicleCodes = new Map(
+    (eventVehicleIds.length
+      ? await db.vehicle.findMany({
+          where: { organizationId: user.organizationId, id: { in: eventVehicleIds } },
+          select: { id: true, code: true },
+        })
+      : []
+    ).map((v) => [v.id, v.code]),
+  );
   const categories = tech
     ? await db.category.findMany({
         where: {
@@ -163,6 +199,12 @@ export default async function TicketPage({
                 {impactLabels[ticket.impact]}
               </strong>
             </p>
+            {ticket.vehicle && (
+              <p className="ticket-impact">
+                Veículo: <strong>{vehicleLabel(ticket.vehicle)}</strong>
+                {!ticket.vehicle.active && <span>(inativo)</span>}
+              </p>
+            )}
             <p className="description">{ticket.description}</p>
             {ticket.waitingReason && (
               <div className="waiting-note">
@@ -272,17 +314,30 @@ export default async function TicketPage({
                   </details>
                 </>
               )}
-              {moveTarget && (
+              {moveTargets.length > 0 && (
                 <details className="action-details">
                   <summary>Mudar de equipe</summary>
                   <ActionForm action={ticketAction}>
                     <Hidden id={id} intent="team-move" />
-                    <input type="hidden" name="teamId" value={moveTarget.id} />
+                    <div className="field">
+                      <label htmlFor="move-team">Nova equipe</label>
+                      <select id="move-team" name="teamId" required defaultValue="">
+                        <option value="" disabled>
+                          Selecione a equipe
+                        </option>
+                        {moveTargets.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                     <p className="muted small">
-                      O chamado volta como novo, sem responsável, para a equipe {moveTarget.name}. A
-                      categoria técnica é limpa e os técnicos de apoio continuam.
+                      O chamado volta como novo, sem responsável, para a equipe escolhida. A
+                      categoria técnica é limpa{isFleet ? ', o veículo é removido' : ''} e os
+                      técnicos de apoio continuam.
                     </p>
-                    <Submit className="button secondary">Mover para {moveTarget.name}</Submit>
+                    <Submit className="button secondary">Mover chamado</Submit>
                   </ActionForm>
                 </details>
               )}
@@ -375,6 +430,9 @@ export default async function TicketPage({
                     {event.waitingReason && (
                       <p className="event-detail">{waitingLabels[event.waitingReason]}</p>
                     )}
+                    {event.type === 'VEICULO_ALTERADO' && (
+                      <p className="event-detail">{vehicleChange(event.metadata, vehicleCodes)}</p>
+                    )}
                     {event.type === 'CATEGORIA_ALTERADA' && (
                       <p className="event-detail">
                         {event.previousCategory?.name || 'Sem categoria'} →{' '}
@@ -457,6 +515,28 @@ export default async function TicketPage({
                 />
                 <Submit className="button secondary">Corrigir localização</Submit>
               </ActionForm>
+              {isFleet && (
+                <>
+                  <h2>Veículo</h2>
+                  {!ticket.vehicle && ticket.status !== 'RESOLVIDO' && (
+                    <p className="notice" role="status">
+                      Informe o veículo
+                    </p>
+                  )}
+                  {canSetVehicle && (
+                    <ActionForm action={ticketAction}>
+                      <Hidden id={id} intent="vehicle" />
+                      <Fragment key={`vehicle-${ticket.vehicleId}`}>
+                        <VehicleField
+                          vehicles={vehicleChoices}
+                          defaultId={ticket.vehicleId || ''}
+                        />
+                      </Fragment>
+                      <Submit className="button secondary">Salvar veículo</Submit>
+                    </ActionForm>
+                  )}
+                </>
+              )}
               <h2>Classificação técnica</h2>
               <p className="muted small">
                 Opcional. Não altera o impacto informado pelo solicitante.

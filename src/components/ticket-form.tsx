@@ -1,4 +1,7 @@
+'use client';
+import { useState } from 'react';
 import { ActionForm, FieldError, Submit } from './form';
+import { VehicleField, type VehicleChoice } from './vehicle-field';
 import { createTicketAction } from '@/app/actions';
 import { impactLabels } from '@/lib/labels';
 const teamHelp: Record<string, string> = {
@@ -11,11 +14,18 @@ export function TicketForm({
   children,
   quick = false,
   teams = [],
+  vehicles = [],
+  fixedTeamKey,
 }: {
   children?: React.ReactNode;
   quick?: boolean;
   teams?: { id: string; key: string; name: string }[];
+  vehicles?: VehicleChoice[];
+  // Atendimento rápido de técnico: a equipe é a dele e não há escolha na tela.
+  fixedTeamKey?: string;
 }) {
+  const [teamId, setTeamId] = useState('');
+  const teamKey = fixedTeamKey ?? teams.find((t) => t.id === teamId)?.key;
   return (
     <ActionForm action={createTicketAction} className={`form-stack${quick ? ' quick-form' : ''}`}>
       {children}
@@ -44,7 +54,13 @@ export function TicketForm({
           <div className="impact-options">
             {teams.map((team) => (
               <label key={team.id} className="impact-option">
-                <input type="radio" name="teamId" value={team.id} required />
+                <input
+                  type="radio"
+                  name="teamId"
+                  value={team.id}
+                  onChange={() => setTeamId(team.id)}
+                  required
+                />
                 <span>
                   <strong>{team.name}</strong>
                   <small>{teamHelp[team.key]}</small>
@@ -58,7 +74,13 @@ export function TicketForm({
       {quick && teams.length > 0 && (
         <div className="field">
           <label htmlFor="quick-team">Equipe do atendimento</label>
-          <select id="quick-team" name="teamId" defaultValue="" required>
+          <select
+            id="quick-team"
+            name="teamId"
+            defaultValue=""
+            onChange={(event) => setTeamId(event.target.value)}
+            required
+          >
             <option value="" disabled>
               Selecione a equipe
             </option>
@@ -71,6 +93,7 @@ export function TicketForm({
           <FieldError name="teamId" />
         </div>
       )}
+      {teamKey === 'FROTA' && <VehicleField vehicles={vehicles} />}
       {quick ? (
         <div className="field">
           <label htmlFor="quick-impact">Impacto do atendimento</label>

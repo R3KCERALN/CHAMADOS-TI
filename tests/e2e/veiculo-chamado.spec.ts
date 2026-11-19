@@ -1,0 +1,161 @@
+import { test, expect, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { stockFixture } from '../stock-fixtures';
+import { syntheticCnpj, teamId } from '../fixtures';
+import { db } from '../../src/lib/db';
+import { hashPassword } from '../../src/lib/auth-service';
+import { createTicket, moveTicketTeam } from '../../src/lib/services';
+let f: Awaited<ReturnType<typeof stockFixture>>;
+let fleetTech: string;
+let fleetTeam: string;
+let abc: { id: string };
+let withoutVehicleUrl: string;
+const password = process.env.TEST_PASSWORD!;
+async function login(page: Page, id: string) {
+  const user = await db.user.findUniqueOrThrow({ where: { id } });
+  await page.goto('/login');
+  await page.getByLabel('Usuário', { exact: true }).fill(user.username);
+  await page.getByLabel('Senha', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page).not.toHaveURL(/\/login(?:\?.*)?$/);
+}
+async function logout(page: Page) {
+  await page.getByRole('button', { name: 'Sair', exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+}
+// Os códigos são únicos por organização e o cadastro e2e (vehicles.spec) pode já tê-los criado.
+const vehicle = (code: string, description: string) =>
+  db.vehicle.upsert({
+    where: { organizationId_code: { organizationId: f.organizationId, code } },
+    create: { organizationId: f.organizationId, code, description },
+    update: { description, active: true },
+  });
+test.beforeAll(async () => {
+  f = await stockFixture();
+  const company = await db.company.create({
+    data: { organizationId: f.organizationId, displayName: 'Veículo E2E', cnpj: syntheticCnpj() },
+  });
+  await db.user.update({ where: { id: f.employee }, data: { primaryCompanyId: company.id } });
+  fleetTeam = await teamId(f.organizationId, 'FROTA');
+  fleetTech = (
+    await db.user.create({
+      data: {
+        organizationId: f.organizationId,
+        departmentId: (await db.user.findUniqueOrThrow({ where: { id: f.tech } })).departmentId,
+        name: 'Técnico da Frota',
+        username: `test.${randomUUID().replaceAll('-', '')}`,
+        role: 'TI',
+        teamId: fleetTeam,
+        passwordHash: await hashPassword(password),
+        mustChangePassword: false,
+      },
+    })
+  ).id;
+  abc = await vehicle('ABC1D23', 'Caminhão cara de sapo');
+  await vehicle('EMP03', 'Empilhadeira do galpão');
+  // Chamado que entra na Frota vindo da TI: fica sem veículo.
+  const ticket = await createTicket(f.employee, {
+    description: 'Revisão do pátio pedida pela TI por engano.',
+    impact: 'BAIXO',
+    teamId: f.ti,
+  });
+  await moveTicketTeam(f.admin, ticket.id, fleetTeam);
+  withoutVehicleUrl = `/chamados/${ticket.id}`;
+});
+test.afterAll(() => db.$disconnect());
+test('abertura: campo Veículo só aparece na Frota, é obrigatório e o detalhe mostra o veículo', async ({
+  page,
+}) => {
+  await login(page, f.employee);
+  await page.goto('/chamados/novo');
+  const teamGroup = page.getByRole('group', { name: 'Para qual equipe é o chamado?' });
+  await expect(page.getByLabel('Veículo', { exact: true })).toHaveCount(0);
+  await page.getByLabel('O que aconteceu?').fill('Caminhão com ruído estranho no freio.');
+  await page.getByLabel('Posso continuar').check();
+  await teamGroup.getByRole('radio', { name: /^Frota/ }).check();
+  const field = page.getByLabel('Veículo', { exact: true });
+  await expect(field).toBeVisible();
+  await expect(field).toHaveAttribute('required', '');
+  // Sem veículo o navegador impede o envio.
+  await page.getByRole('button', { name: 'Enviar chamado' }).click();
+  await expect(page).toHaveURL(/\/chamados\/novo/);
+  // Trocar de equipe esconde o campo e nenhum vehicleId segue no envio.
+  await teamGroup.getByRole('radio', { name: /^TI/ }).check();
+  await expect(page.getByLabel('Veículo', { exact: true })).toHaveCount(0);
+  const posted = page.waitForRequest((r) => r.method() === 'POST' && !!r.postData());
+  await page.getByRole('button', { name: 'Enviar chamado' }).click();
+  expect((await posted).postData()).not.toContain('vehicleId');
+  await expect(page.getByRole('status')).toContainText('Chamado registrado');
+  await expect(page.getByText(/^Veículo:/)).toHaveCount(0);
+  // Frota com veículo escolhido na lista.
+  await page.goto('/chamados/novo');
+  await page.getByLabel('O que aconteceu?').fill('Caminhão com ruído estranho no freio.');
+  await page.getByLabel('Posso continuar').check();
+  await teamGroup.getByRole('radio', { name: /^Frota/ }).check();
+  await page.getByLabel('Veículo', { exact: true }).fill('ABC1D23 · Caminhão cara de sapo');
+  await page.getByRole('button', { name: 'Enviar chamado' }).click();
+  await expect(page.getByRole('status')).toContainText('Chamado registrado');
+  await expect(page.getByText('Veículo: ABC1D23 · Caminhão cara de sapo')).toBeVisible();
+  // O solicitante vê o veículo, mas não o formulário de correção.
+  await expect(page.getByRole('button', { name: 'Salvar veículo' })).toHaveCount(0);
+  await expect(page.getByText('Informe o veículo')).toHaveCount(0);
+  const ticket = await db.ticket.findFirstOrThrow({
+    where: { requesterId: f.employee, vehicleId: abc.id },
+  });
+  expect(ticket.teamId).toBe(fleetTeam);
+  await logout(page);
+  // O técnico da Frota corrige o veículo e a linha do tempo registra a troca.
+  await login(page, fleetTech);
+  await page.goto(`/chamados/${ticket.id}`);
+  await page.getByLabel('Veículo', { exact: true }).fill('EMP03');
+  await page.getByRole('button', { name: 'Salvar veículo' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Atualização registrada' }),
+  ).toBeVisible();
+  await expect(page.getByText('Veículo alterado de ABC1D23 para EMP03')).toBeVisible();
+  await expect(page.getByText('Veículo: EMP03 · Empilhadeira do galpão')).toBeVisible();
+});
+test('chamado da Frota sem veículo avisa quem pode corrigir e o administrador vê as quatro equipes', async ({
+  page,
+}) => {
+  await login(page, fleetTech);
+  await page.goto(withoutVehicleUrl);
+  await expect(page.getByText('Informe o veículo', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Veículo:/)).toHaveCount(0);
+  await logout(page);
+  await login(page, f.employee);
+  await page.goto(withoutVehicleUrl);
+  await expect(page.getByText('Informe o veículo')).toHaveCount(0);
+  await logout(page);
+  await login(page, f.admin);
+  await page.goto(withoutVehicleUrl);
+  await page.getByText('Mudar de equipe', { exact: true }).click();
+  const target = page.getByLabel('Nova equipe', { exact: true });
+  await expect(target.locator('option')).toHaveText([
+    'Selecione a equipe',
+    'TI',
+    'Elétrica',
+    'Obras',
+  ]);
+});
+test('atendimento rápido: veículo aparece para técnico da Frota e quando o administrador escolhe a Frota', async ({
+  page,
+}) => {
+  await login(page, fleetTech);
+  await page.goto('/atendimento-rapido');
+  await expect(page.getByLabel('Veículo', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Veículo', { exact: true })).toHaveAttribute('required', '');
+  await logout(page);
+  await login(page, f.tech);
+  await page.goto('/atendimento-rapido');
+  await expect(page.getByLabel('O que está sendo atendido?')).toBeVisible();
+  await expect(page.getByLabel('Veículo', { exact: true })).toHaveCount(0);
+  await logout(page);
+  await login(page, f.admin);
+  await page.goto('/atendimento-rapido');
+  await expect(page.getByLabel('Veículo', { exact: true })).toHaveCount(0);
+  await page.getByLabel('Equipe do atendimento').selectOption({ label: 'Frota' });
+  await expect(page.getByLabel('Veículo', { exact: true })).toBeVisible();
+  await page.getByLabel('Equipe do atendimento').selectOption({ label: 'Obras' });
+  await expect(page.getByLabel('Veículo', { exact: true })).toHaveCount(0);
+});
