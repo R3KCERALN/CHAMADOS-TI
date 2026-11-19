@@ -78,11 +78,14 @@ export async function vehicleOptions(actorId: string) {
 export async function adminVehicles(actorId: string, input: SearchParams) {
   const user = await actor(db, actorId, ['ADMIN']);
   const term = param(input, 'q').trim().slice(0, 100);
+  // Codes are stored without separators, so "abc-1234" must also find "ABC1234".
+  const compact = term.replace(/[\s.\-]/g, '').toUpperCase();
   const where: Prisma.VehicleWhereInput = {
     organizationId: user.organizationId,
     ...(term && {
       OR: [
         { code: { contains: term, mode: 'insensitive' } },
+        ...(compact ? [{ code: { contains: compact } }] : []),
         { description: { contains: term, mode: 'insensitive' } },
       ],
     }),
@@ -98,5 +101,5 @@ export async function adminVehicles(actorId: string, input: SearchParams) {
     take: PAGE_SIZE,
     skip: (page - 1) * PAGE_SIZE,
   });
-  return { rows, page, pages };
+  return { rows, page, pages, total };
 }

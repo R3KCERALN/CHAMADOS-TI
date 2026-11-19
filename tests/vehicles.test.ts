@@ -223,6 +223,8 @@ test('adminVehicles searches by code or description and paginates 50 per page', 
   assert.equal(second.page, 2);
   const codes = [...first.rows, ...second.rows].map((r) => r.code);
   assert.deepEqual(codes, [...codes].sort());
+  const hyphenated = await adminVehicles(admin, { q: `p-${tag.toLowerCase()}` });
+  assert.equal(hyphenated.total, 52);
   const byDescription = await adminVehicles(admin, { q: 'cara de sapo' });
   assert.ok(byDescription.rows.some((r) => r.description === 'Caminhão cara de sapo'));
   assert.ok((await adminVehicles(admin, { q: 'zzzz-nada' })).rows.length === 0);

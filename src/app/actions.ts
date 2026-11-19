@@ -13,6 +13,7 @@ import { requireActionUser, SESSION_COOKIE } from '@/lib/auth';
 import { login, logout, changePassword } from '@/lib/auth-service';
 import * as service from '@/lib/services';
 import { saveCompany, saveUnit } from '@/lib/organization-service';
+import { saveVehicle } from '@/lib/vehicle-service';
 import { reviewAuthorization } from '@/lib/stock-review';
 import * as stock from '@/lib/stock-service';
 export type FormState = {
@@ -363,6 +364,24 @@ export async function companyAction(_: FormState, form: FormData): Promise<FormS
     });
     revalidatePath('/', 'layout');
     return { success: 'Cadastro salvo.' };
+  } catch (error) {
+    return failure(error);
+  }
+}
+export async function vehicleAction(_: FormState, form: FormData): Promise<FormState> {
+  try {
+    await sameOrigin();
+    const user = await requireActionUser(['ADMIN']);
+    const id = value(form, 'id');
+    await saveVehicle(user.id, {
+      id: id || undefined,
+      ...(!id && { code: value(form, 'code') }),
+      description: value(form, 'description'),
+      companyId: value(form, 'companyId') || null,
+      ...(id && { active: form.has('active') }),
+    });
+    revalidatePath('/admin/veiculos');
+    return { success: 'Veículo salvo.' };
   } catch (error) {
     return failure(error);
   }

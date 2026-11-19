@@ -150,6 +150,7 @@ export function AdminNavigation() {
     ['/admin/filiais', labels.companies],
     ['/admin/unidades', labels.units],
     ['/admin/categorias', 'Categorias'],
+    ['/admin/veiculos', 'Veículos'],
   ];
   return (
     <nav className="admin-section-nav" aria-label="Cadastros da administração">
