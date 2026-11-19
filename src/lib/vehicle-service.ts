@@ -68,7 +68,7 @@ export async function saveVehicle(actorId: string, input: unknown) {
   }
 }
 export async function vehicleOptions(actorId: string) {
-  const user = await actor(db, actorId);
+  const user = await actor(db, actorId, ['FUNCIONARIO', 'TI', 'ADMIN']);
   return db.vehicle.findMany({
     where: { organizationId: user.organizationId, active: true },
     select: { id: true, code: true, description: true },

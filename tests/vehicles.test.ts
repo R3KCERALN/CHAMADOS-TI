@@ -16,6 +16,7 @@ import type { Role } from '../src/generated/prisma/client';
 const organizationId = APP_ORGANIZATION_ID;
 const token = () => randomBytes(6).toString('hex');
 let admin: string,
+  manager: string,
   tech: string,
   employee: string,
   foreignAdmin: string,
@@ -52,7 +53,9 @@ before(async () => {
         },
       })
     ).id;
-  [admin, tech, employee] = await Promise.all((['ADMIN', 'TI', 'FUNCIONARIO'] as Role[]).map(make));
+  [admin, tech, employee, manager] = await Promise.all(
+    (['ADMIN', 'TI', 'FUNCIONARIO', 'GESTOR'] as Role[]).map(make),
+  );
   foreignOrg = (await db.organization.create({ data: { name: 'Frota externa ' + token() } })).id;
   const foreignDepartment = (
     await db.department.create({ data: { organizationId: foreignOrg, name: 'Setor externo' } })
@@ -255,5 +258,12 @@ test('database ties a ticket vehicle to the same organization and to the Frota t
   await assert.rejects(
     db.ticket.update({ where: { id: fleetTicket }, data: { vehicleId: foreignVehicle.id } }),
     /Organizational reference mismatch/,
+  );
+});
+test('GESTOR cannot list vehicle options', async () => {
+  await assert.rejects(
+    vehicleOptions(manager),
+    (e: Error & { status?: number }) =>
+      e.status === 403 && e.message === 'Você não tem permissão para esta operação.',
   );
 });
