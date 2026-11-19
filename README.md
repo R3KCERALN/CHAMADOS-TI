@@ -158,7 +158,7 @@ Estoque: `StockItem` (saldo/posse atual), `StockMovement` (histórico imutável 
 - **Department**: cadastro próprio, nome único e estado; preparado para administração futura.
 - **Session**: hash do token, usuário, criação e expiração absoluta de 8 horas.
 - **LoginThrottle**: contador persistente por username; máximo de 10 tentativas por janela de 15 minutos. Entrar com sucesso limpa o contador.
-- **Team**: equipe da organização (chave TI ou ELETRICA, nome e estado), criada por trigger para cada Organization. `User.teamId` é obrigatório para o perfil TI (Técnico) e nulo nos demais; `Ticket.teamId` é obrigatório; `Category.teamId` define a equipe da categoria.
+- **Team**: equipe da organização (chave TI, ELETRICA, FROTA ou OBRAS, nome e estado), criada por trigger para cada Organization. `User.teamId` é obrigatório para o perfil TI (Técnico) e nulo nos demais; `Ticket.teamId` é obrigatório; `Category.teamId` define a equipe da categoria.
 - **Category**: nome único por organização e equipe (também normalizado no banco), ativa/inativa e data de criação; referências históricas restritivas.
 - **Ticket**: organização, Company, Unit opcional, registrador, solicitante User opcional e snapshot do nome; categoria e complexidade opcionais, número sequencial, descrição, impacto, solicitante, setor na abertura, responsável principal, status, origem, motivo/detalhe de espera, criação/início/resolução.
 - **TicketParticipant**: relação normalizada de apoios, com unicidade por chamado/técnico.
