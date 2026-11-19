@@ -149,9 +149,12 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await page.goto('/chamados/novo');
   await expect(page.getByLabel('Onde está o problema?')).toHaveCount(0);
   const teamGroup = page.getByRole('group', { name: 'Para qual equipe é o chamado?' });
-  await expect(teamGroup.getByRole('radio')).toHaveCount(2);
-  await expect(teamGroup.getByRole('radio', { name: /^TI/ })).not.toBeChecked();
-  await expect(teamGroup.getByRole('radio', { name: /^Elétrica/ })).not.toBeChecked();
+  const teamRadios = teamGroup.getByRole('radio');
+  await expect(teamRadios).toHaveCount(4);
+  for (const [index, name] of ['TI', 'Elétrica', 'Frota', 'Obras'].entries()) {
+    await expect(teamRadios.nth(index)).toHaveAccessibleName(new RegExp(`^${name}`));
+    await expect(teamRadios.nth(index)).not.toBeChecked();
+  }
   await expect(page.getByText('A equipe escolhida receberá seu chamado.')).toBeVisible();
   await accessible(page);
   await page
