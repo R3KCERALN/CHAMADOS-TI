@@ -221,6 +221,16 @@ export async function resetPassword(actorId: string, userId: string, password: s
     await tx.loginThrottle.deleteMany({ where: { key: passwordChangeThrottleKey(userId) } });
   });
 }
+// A vehicle must be active and belong to the actor's organization; the database trigger separately
+// restricts vehicles to Frota tickets and to the ticket's organization.
+async function requireActiveVehicle(tx: Tx, organizationId: string, vehicleId: string) {
+  const vehicle = await tx.vehicle.findFirst({
+    where: { id: vehicleId, organizationId, active: true },
+    select: { id: true },
+  });
+  if (!vehicle) throw new AppError('Selecione um veículo ativo.');
+  return vehicle.id;
+}
 export async function createTicket(actorId: string, input: unknown, requesterId?: string) {
   const data = ticketSchema.parse(input);
   return db.$transaction(async (tx) => {
@@ -251,6 +261,11 @@ export async function createTicket(actorId: string, input: unknown, requesterId?
       quick && user.role === 'TI'
         ? await requireTeam(tx, user.organizationId, user.teamId)
         : await requireTeam(tx, user.organizationId, data.teamId);
+    let vehicleId: string | null = null;
+    if (team.key === 'FROTA') {
+      if (!data.vehicleId) throw new AppError('Selecione o veículo.');
+      vehicleId = await requireActiveVehicle(tx, user.organizationId, data.vehicleId);
+    } else if (data.vehicleId) throw new AppError('Veículo só se aplica à equipe Frota.');
     const occurredAt = new Date();
     const ticket = await tx.ticket.create({
       data: {
@@ -258,6 +273,7 @@ export async function createTicket(actorId: string, input: unknown, requesterId?
         impact: data.impact,
         organizationId: user.organizationId,
         teamId: team.id,
+        vehicleId,
         ...location,
         openedByUserId: user.id,
         requesterId: requester?.id || null,
@@ -277,7 +293,7 @@ export async function createTicket(actorId: string, input: unknown, requesterId?
         type: 'CRIADO',
         createdAt: occurredAt,
         toStatus: ticket.status,
-        metadata: { origin: ticket.origin, requesterName: ticket.requesterName },
+        metadata: { origin: ticket.origin, requesterName: ticket.requesterName, vehicleId },
       },
     });
     if (quick)
@@ -333,6 +349,7 @@ export async function getTicket(
       department: true,
       category: true,
       team: { select: { id: true, key: true, name: true } },
+      vehicle: { select: { id: true, code: true, description: true, active: true } },
       _count: { select: { events: true, comments: true } },
       assignee: { select: { id: true, name: true } },
       participants: { include: { user: { select: { id: true, name: true, active: true } } } },
@@ -543,6 +560,15 @@ export async function changeStatus(actorId: string, ticketId: string, input: unk
       throw new AppError('Informe o motivo da espera.');
     if (data.status === 'AGUARDANDO' && data.waitingReason === 'OUTRO' && !data.note)
       throw new AppError('Descreva o motivo da espera.');
+    // A Frota ticket without a vehicle can be claimed and put on hold, but not resolved. The team
+    // comes from the locked ticket, never from the client.
+    if (data.status === 'RESOLVIDO' && !ticket.vehicleId) {
+      const team = await tx.team.findUnique({
+        where: { id: ticket.teamId },
+        select: { key: true },
+      });
+      if (team?.key === 'FROTA') throw new AppError('Informe o veículo antes de resolver.', 409);
+    }
     const occurredAt = new Date();
     await tx.ticket.update({
       where: { id: ticketId },
@@ -679,6 +705,8 @@ export async function moveTicketTeam(
         waitingReason: null,
         waitingNote: null,
         categoryId: null,
+        // Same UPDATE as teamId: the database trigger checks the NEW row (vehicle only on Frota).
+        vehicleId: null,
       },
     });
     await recordTicketEvent(tx, {
@@ -696,6 +724,7 @@ export async function moveTicketTeam(
           nextTeamId: team.id,
           previousAssigneeId: ticket.assigneeId,
           previousCategoryId: ticket.categoryId,
+          previousVehicleId: ticket.vehicleId,
         },
       },
     });
@@ -796,6 +825,35 @@ export async function classifyTicket(actorId: string, ticketId: string, input: u
         },
       });
     return tx.ticket.update({ where: { id: ticketId }, data });
+  });
+}
+
+// Same permission as classifyTicket (technician or ADMIN who can see the ticket, no `manages`).
+export async function setTicketVehicle(
+  actorId: string,
+  ticketId: string,
+  vehicleId: string,
+): Promise<void> {
+  const id = z.string().min(1).max(100).parse(vehicleId);
+  return db.$transaction(async (tx) => {
+    const user = await actor(tx, actorId, techRoles);
+    const ticket = await lockedTicket(tx, ticketId, user.organizationId);
+    visible(user, ticket);
+    const team = await tx.team.findUnique({ where: { id: ticket.teamId }, select: { key: true } });
+    if (team?.key !== 'FROTA') throw new AppError('Veículo só se aplica à equipe Frota.');
+    if (ticket.status === 'RESOLVIDO')
+      throw new AppError('Chamado resolvido não pode mudar de veículo.', 409);
+    if (id === ticket.vehicleId) return;
+    await requireActiveVehicle(tx, user.organizationId, id);
+    await tx.ticket.update({ where: { id: ticketId }, data: { vehicleId: id } });
+    await recordTicketEvent(tx, {
+      data: {
+        ticketId,
+        actorId,
+        type: 'VEICULO_ALTERADO',
+        metadata: { previousVehicleId: ticket.vehicleId, nextVehicleId: id },
+      },
+    });
   });
 }
 

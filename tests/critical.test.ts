@@ -859,6 +859,7 @@ test('responsável ou ADMIN move o chamado para a outra equipe, que o recebe com
     nextTeamId: eletricaTeam,
     previousAssigneeId: tech,
     previousCategoryId: category.id,
+    previousVehicleId: null,
   });
   // The old team loses access; the support technician keeps it.
   await assert.rejects(service.getTicket(tech, ticket.id), notFound);

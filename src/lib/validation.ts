@@ -28,6 +28,7 @@ export const ticketSchema = z.object({
   requesterName: z.string().trim().min(1, 'Informe quem pediu o atendimento.').max(150).optional(),
   quick: z.boolean().optional(),
   teamId: z.string().max(100).optional(),
+  vehicleId: z.string().max(100).nullable().optional(),
   description: z
     .string()
     .trim()

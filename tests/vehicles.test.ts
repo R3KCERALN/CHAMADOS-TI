@@ -12,12 +12,21 @@ import {
   vehicleOptions,
   adminVehicles,
 } from '../src/lib/vehicle-service';
+import {
+  createTicket,
+  claimTicket,
+  changeStatus,
+  moveTicketTeam,
+  getTicket,
+  setTicketVehicle,
+} from '../src/lib/services';
 import type { Role } from '../src/generated/prisma/client';
 const organizationId = APP_ORGANIZATION_ID;
 const token = () => randomBytes(6).toString('hex');
 let admin: string,
   manager: string,
   tech: string,
+  fleetTech: string,
   employee: string,
   foreignAdmin: string,
   foreignOrg: string,
@@ -56,6 +65,20 @@ before(async () => {
   [admin, tech, employee, manager] = await Promise.all(
     (['ADMIN', 'TI', 'FUNCIONARIO', 'GESTOR'] as Role[]).map(make),
   );
+  fleetTech = (
+    await db.user.create({
+      data: {
+        organizationId,
+        departmentId,
+        role: 'TI',
+        name: 'Técnico Frota',
+        username: 'veic.frota.' + token(),
+        passwordHash,
+        mustChangePassword: false,
+        teamId: await teamId(organizationId, 'FROTA'),
+      },
+    })
+  ).id;
   foreignOrg = (await db.organization.create({ data: { name: 'Frota externa ' + token() } })).id;
   const foreignDepartment = (
     await db.department.create({ data: { organizationId: foreignOrg, name: 'Setor externo' } })
@@ -268,4 +291,184 @@ test('GESTOR cannot list vehicle options', async () => {
     (e: Error & { status?: number }) =>
       e.status === 403 && e.message === 'Você não tem permissão para esta operação.',
   );
+});
+
+type Failure = Error & { status?: number };
+const failure = (message: string, status?: number) => (e: Failure) =>
+  e.message === message && (status === undefined || e.status === status);
+const newVehicle = (suffix: string, active = true) =>
+  saveVehicle(admin, { code: codeOf(suffix), description: 'Veículo ' + suffix, active });
+const portal = async (team: 'TI' | 'FROTA', extra: Record<string, unknown> = {}) =>
+  createTicket(employee, {
+    description: 'Chamado do portal.',
+    impact: 'BAIXO',
+    companyId,
+    teamId: await teamId(organizationId, team),
+    ...extra,
+  });
+const fleetTicketWith = async (vehicleId: string) => portal('FROTA', { vehicleId });
+const events = (ticketId: string, type: 'VEICULO_ALTERADO' | 'EQUIPE_ALTERADA' | 'CRIADO') =>
+  db.ticketEvent.findMany({ where: { ticketId, type }, orderBy: { sequence: 'asc' } });
+
+test('portal ticket in Frota requires an active vehicle of the organization', async () => {
+  const off = await newVehicle('C1', false);
+  const foreign = await saveVehicle(foreignAdmin, { code: codeOf('C2'), description: 'Externo' });
+  const ok = await newVehicle('C3');
+  await assert.rejects(portal('FROTA'), failure('Selecione o veículo.'));
+  await assert.rejects(
+    portal('FROTA', { vehicleId: off.id }),
+    failure('Selecione um veículo ativo.'),
+  );
+  await assert.rejects(
+    portal('FROTA', { vehicleId: foreign.id }),
+    failure('Selecione um veículo ativo.'),
+  );
+  await assert.rejects(
+    portal('FROTA', { vehicleId: 'inexistente' }),
+    failure('Selecione um veículo ativo.'),
+  );
+  const ticket = await portal('FROTA', { vehicleId: ok.id });
+  assert.equal(ticket.vehicleId, ok.id);
+  const [created] = await events(ticket.id, 'CRIADO');
+  assert.equal((created.metadata as { vehicleId?: string }).vehicleId, ok.id);
+});
+test('a vehicle is rejected on tickets of other teams', async () => {
+  const v = await newVehicle('C4');
+  await assert.rejects(
+    portal('TI', { vehicleId: v.id }),
+    failure('Veículo só se aplica à equipe Frota.'),
+  );
+  const plain = await portal('TI');
+  assert.equal(plain.vehicleId, null);
+});
+test('quick service in Frota requires a vehicle', async () => {
+  const v = await newVehicle('Q1');
+  const base = { description: 'Atendimento rápido.', impact: 'BAIXO', quick: true, companyId };
+  await assert.rejects(
+    createTicket(fleetTech, { ...base, requesterName: 'Fulano' }),
+    failure('Selecione o veículo.'),
+  );
+  const ticket = await createTicket(fleetTech, {
+    ...base,
+    requesterName: 'Fulano',
+    vehicleId: v.id,
+  });
+  assert.equal(ticket.vehicleId, v.id);
+  assert.equal(ticket.status, 'EM_ATENDIMENTO');
+});
+test('setTicketVehicle swaps the vehicle, records the event and is idempotent', async () => {
+  const a = await newVehicle('S1');
+  const b = await newVehicle('S2');
+  const off = await newVehicle('S3', false);
+  const ticket = await fleetTicketWith(a.id);
+  await setTicketVehicle(fleetTech, ticket.id, b.id);
+  assert.equal((await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } })).vehicleId, b.id);
+  const list = await events(ticket.id, 'VEICULO_ALTERADO');
+  assert.equal(list.length, 1);
+  assert.deepEqual(list[0].metadata, { previousVehicleId: a.id, nextVehicleId: b.id });
+  assert.equal(list[0].actorId, fleetTech);
+  await setTicketVehicle(fleetTech, ticket.id, b.id);
+  assert.equal((await events(ticket.id, 'VEICULO_ALTERADO')).length, 1);
+  await assert.rejects(
+    setTicketVehicle(fleetTech, ticket.id, off.id),
+    failure('Selecione um veículo ativo.'),
+  );
+  await setTicketVehicle(admin, ticket.id, a.id);
+  assert.equal((await events(ticket.id, 'VEICULO_ALTERADO')).length, 2);
+});
+test('setTicketVehicle follows classify permissions', async () => {
+  const a = await newVehicle('P1');
+  const b = await newVehicle('P2');
+  const ticket = await fleetTicketWith(a.id);
+  await assert.rejects(
+    setTicketVehicle(employee, ticket.id, b.id),
+    (e: Failure) => e.status === 403,
+  );
+  await assert.rejects(
+    setTicketVehicle(manager, ticket.id, b.id),
+    (e: Failure) => e.status === 403,
+  );
+  await assert.rejects(
+    setTicketVehicle(tech, ticket.id, b.id),
+    failure('Chamado não encontrado.', 404),
+  );
+  await assert.rejects(
+    setTicketVehicle(foreignAdmin, ticket.id, b.id),
+    failure('Chamado não encontrado.', 404),
+  );
+  const foreign = await saveVehicle(foreignAdmin, { code: codeOf('P3'), description: 'Externo' });
+  await assert.rejects(
+    setTicketVehicle(fleetTech, ticket.id, foreign.id),
+    failure('Selecione um veículo ativo.'),
+  );
+  assert.equal((await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } })).vehicleId, a.id);
+});
+test('setTicketVehicle rejects resolved tickets and tickets of other teams', async () => {
+  const a = await newVehicle('R1');
+  const b = await newVehicle('R2');
+  const ticket = await fleetTicketWith(a.id);
+  await claimTicket(fleetTech, ticket.id);
+  await changeStatus(fleetTech, ticket.id, { status: 'RESOLVIDO' });
+  await assert.rejects(
+    setTicketVehicle(fleetTech, ticket.id, b.id),
+    failure('Chamado resolvido não pode mudar de veículo.', 409),
+  );
+  const ti = await portal('TI');
+  await assert.rejects(
+    setTicketVehicle(admin, ti.id, b.id),
+    failure('Veículo só se aplica à equipe Frota.'),
+  );
+});
+test('a ticket moved into Frota has no vehicle: it can be claimed and put on hold, not resolved', async () => {
+  const v = await newVehicle('M1');
+  const ticket = await portal('TI');
+  await moveTicketTeam(admin, ticket.id, await teamId(organizationId, 'FROTA'));
+  const moved = await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } });
+  assert.equal(moved.vehicleId, null);
+  assert.equal(moved.status, 'NOVO');
+  await claimTicket(fleetTech, ticket.id);
+  await changeStatus(fleetTech, ticket.id, { status: 'AGUARDANDO', waitingReason: 'PECA' });
+  await changeStatus(fleetTech, ticket.id, { status: 'EM_ATENDIMENTO' });
+  await assert.rejects(
+    changeStatus(fleetTech, ticket.id, { status: 'RESOLVIDO' }),
+    failure('Informe o veículo antes de resolver.', 409),
+  );
+  assert.equal(
+    (await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } })).status,
+    'EM_ATENDIMENTO',
+  );
+  await setTicketVehicle(fleetTech, ticket.id, v.id);
+  await changeStatus(fleetTech, ticket.id, { status: 'RESOLVIDO' });
+  assert.equal(
+    (await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } })).status,
+    'RESOLVIDO',
+  );
+});
+test('a ticket leaving Frota loses the vehicle and the event keeps the previous one', async () => {
+  const v = await newVehicle('L1');
+  const ticket = await fleetTicketWith(v.id);
+  await moveTicketTeam(admin, ticket.id, await teamId(organizationId, 'TI'));
+  const moved = await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } });
+  assert.equal(moved.vehicleId, null);
+  const [event] = await events(ticket.id, 'EQUIPE_ALTERADA');
+  assert.equal((event.metadata as { previousVehicleId?: string }).previousVehicleId, v.id);
+});
+test('a vehicle deactivated after linking does not block resolving and is still returned', async () => {
+  const v = await newVehicle('D1');
+  const ticket = await fleetTicketWith(v.id);
+  await claimTicket(fleetTech, ticket.id);
+  await saveVehicle(admin, { id: v.id, description: 'Veículo D1', active: false });
+  const seen = await getTicket(fleetTech, ticket.id);
+  assert.deepEqual(seen.vehicle, {
+    id: v.id,
+    code: codeOf('D1'),
+    description: 'Veículo D1',
+    active: false,
+  });
+  await changeStatus(fleetTech, ticket.id, { status: 'RESOLVIDO' });
+  assert.equal(
+    (await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } })).status,
+    'RESOLVIDO',
+  );
+  assert.equal((await getTicket(employee, ticket.id)).vehicle?.id, v.id);
 });
