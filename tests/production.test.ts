@@ -208,3 +208,35 @@ test('limite JSON recusa Content-Length acima de 256 KiB e permite stream sem ta
   );
   assert.doesNotThrow(() => verifyJsonContentLength(new Headers()));
 });
+
+test('scripts de demonstração recusam rodar fora de central_suporte_demo ou sem SEED_DEMO, antes de qualquer escrita', async () => {
+  const { spawnSync } = await import('node:child_process');
+  // Nenhum destes bancos é conectado: a guarda dispara antes de qualquer acesso.
+  const base = new URL(process.env.DATABASE_URL!);
+  const other = new URL(base);
+  other.pathname = '/central_test_refusal';
+  const refused = 'postgresql://nobody:nobody@127.0.0.1:1/central_suporte_demo';
+  const expected =
+    /Seed fictício permitido somente com SEED_DEMO=true no banco central_suporte_demo/;
+  for (const script of ['prisma/demo-fleet.ts', 'prisma/seed-demo.ts'])
+    for (const env of [
+      { DATABASE_URL: other.toString(), SEED_DEMO: 'true', DEMO_PASSWORD: 'senha-de-teste-123' },
+      { DATABASE_URL: refused, SEED_DEMO: 'false', DEMO_PASSWORD: 'senha-de-teste-123' },
+      { DATABASE_URL: refused, SEED_DEMO: '', DEMO_PASSWORD: 'senha-de-teste-123' },
+    ]) {
+      const result = spawnSync(process.execPath, ['--import', 'tsx', script], {
+        env: { ...process.env, ...env },
+        encoding: 'utf8',
+        timeout: 60000,
+      });
+      assert.notEqual(result.status, 0, script);
+      assert.match(result.stderr, expected, script);
+    }
+  const missingPassword = spawnSync(process.execPath, ['--import', 'tsx', 'prisma/demo-fleet.ts'], {
+    env: { ...process.env, DATABASE_URL: refused, SEED_DEMO: 'true', DEMO_PASSWORD: '' },
+    encoding: 'utf8',
+    timeout: 60000,
+  });
+  assert.notEqual(missingPassword.status, 0);
+  assert.match(missingPassword.stderr, /Configure DEMO_PASSWORD/);
+});

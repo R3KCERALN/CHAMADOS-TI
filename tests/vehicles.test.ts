@@ -472,3 +472,60 @@ test('a vehicle deactivated after linking does not block resolving and is still 
   );
   assert.equal((await getTicket(employee, ticket.id)).vehicle?.id, v.id);
 });
+
+test('dados de treino da frota: criam veículos, técnicos e chamados, sem repetir nem alterar o que existe', async () => {
+  const { addFleet } = await import('../prisma/demo-fleet-data');
+  const org = (await db.organization.create({ data: { name: 'Treino frota ' + token() } })).id;
+  await db.department.create({ data: { organizationId: org, name: 'TI' } });
+  await db.company.create({
+    data: { organizationId: org, displayName: 'Filial Norte', cnpj: syntheticCnpj() },
+  });
+  assert.equal((await addFleet('senha-de-treino-1', org)).tickets, 4);
+  const fleet = await teamId(org, 'FROTA');
+  const tickets = await db.ticket.findMany({
+    where: { organizationId: org },
+    include: { vehicle: true },
+  });
+  assert.equal(tickets.length, 4);
+  for (const t of tickets) {
+    assert.equal(t.teamId, fleet);
+    assert.ok(t.vehicleId && t.vehicle!.organizationId === org);
+  }
+  assert.ok(tickets.some((t) => t.status === 'RESOLVIDO' && t.resolvedAt));
+  assert.deepEqual(
+    (await db.vehicle.findMany({ where: { organizationId: org }, orderBy: { code: 'asc' } })).map(
+      (v) => v.code,
+    ),
+    ['ABC1D23', 'CAM01', 'EMP03'],
+  );
+  assert.ok(
+    (
+      await db.vehicle.findUniqueOrThrow({
+        where: { organizationId_code: { organizationId: org, code: 'ABC1D23' } },
+      })
+    ).companyId,
+  );
+  const users = await db.user.findMany({
+    where: { organizationId: org },
+    include: { team: true },
+    orderBy: { username: 'asc' },
+  });
+  assert.deepEqual(
+    users.map((u) => [u.username, u.role, u.team?.key, u.mustChangePassword]),
+    [
+      ['demo.frota', 'TI', 'FROTA', true],
+      ['demo.obras', 'TI', 'OBRAS', true],
+    ],
+  );
+  const events = await db.ticketEvent.count({ where: { ticket: { organizationId: org } } });
+  assert.ok(events >= 4);
+  // Segunda execução: nada novo e nada alterado (nem a senha de quem já existe).
+  await db.user.update({ where: { id: users[0].id }, data: { passwordHash: 'preservado' } });
+  assert.equal((await addFleet('outra-senha-123', org)).tickets, 0);
+  assert.equal(await db.ticket.count({ where: { organizationId: org } }), 4);
+  assert.equal(await db.vehicle.count({ where: { organizationId: org } }), 3);
+  assert.equal(
+    (await db.user.findUniqueOrThrow({ where: { id: users[0].id } })).passwordHash,
+    'preservado',
+  );
+});

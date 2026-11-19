@@ -1,6 +1,6 @@
 # Central de Suporte
 
-V1.3 funcional de uma central interna de atendimento de TI e Elétrica, com operação, gestão e indicadores auditáveis. Monólito full-stack: Next.js 16.3.5, React 19.3, TypeScript strict, Tailwind CSS 4, PostgreSQL 17 e Prisma 7.10. Sem autenticação externa, serviços pagos ou APIs de IA.
+V1.3 funcional de uma central interna de atendimento das equipes TI, Elétrica, Frota e Obras, com operação, gestão e indicadores auditáveis. Monólito full-stack: Next.js 16.3.5, React 19.3, TypeScript strict, Tailwind CSS 4, PostgreSQL 17 e Prisma 7.10. Sem autenticação externa, serviços pagos ou APIs de IA.
 
 ## Requisitos
 
@@ -70,7 +70,7 @@ Migrations são aplicadas com `npm run db:migrate`. Para evoluir o schema em des
 
 **Equipes.** A organização tem quatro equipes técnicas, **TI**, **Elétrica**, **Frota** e **Obras**, criadas automaticamente pela migration/trigger. Na abertura comum, o funcionário escolhe "Para qual equipe é o chamado?" (obrigatório, sem opção pré-marcada); o resto do formulário não muda. No cadastro de usuário, o ADMIN escolhe a equipe do perfil Técnico (obrigatória; os demais perfis não têm equipe). O técnico não vê a fila nem abre o chamado de outra equipe, exceto enquanto estiver como apoio; ao remover o apoio, o acesso termina. O ADMIN atua em todas as equipes e filtra a fila por equipe. O responsável principal é sempre ADMIN ou técnico da equipe do chamado; técnicos da outra equipe entram como apoio ("Nome · Equipe"). Categorias técnicas pertencem a uma equipe (**Categorias** agrupa por equipe e pede a equipe ao criar).
 
-Chamado aberto na equipe errada: o principal ou o ADMIN usa **Mudar de equipe → Mover para Elétrica/TI**. O chamado volta como NOVO, sem responsável, na fila da outra equipe, com a categoria limpa e os apoios mantidos; a timeline registra o evento e só a equipe de destino é avisada. O ADMIN não troca a equipe de um técnico que ainda é responsável principal de chamados não resolvidos: transfira-os antes. Atendimento rápido usa a equipe de quem registra; o ADMIN escolhe a equipe.
+Chamado aberto na equipe errada: o principal ou o ADMIN escolhe a **Nova equipe** em **Mudar de equipe** e clica em **Mover chamado**. O chamado volta como NOVO, sem responsável, na fila da equipe escolhida, com a categoria limpa e os apoios mantidos; a timeline registra o evento e só a equipe de destino é avisada. O ADMIN não troca a equipe de um técnico que ainda é responsável principal de chamados não resolvidos: transfira-os antes. Atendimento rápido usa a equipe de quem registra; o ADMIN escolhe a equipe.
 
 Fluxo: **NOVO → EM_ATENDIMENTO → AGUARDANDO → EM_ATENDIMENTO → RESOLVIDO**. Também é possível resolver diretamente de EM_ATENDIMENTO ou AGUARDANDO. Espera requer motivo; OUTRO exige detalhes. Reabertura está prevista no enum de auditoria, mas não é oferecida na V1.
 
@@ -144,6 +144,7 @@ Abra **http://localhost:3002**. O comando cria **somente `central_suporte_demo`*
 - TI: `demo.carlos`, `demo.luiza`, `demo.giovanni`; `demo.inativo` não pode entrar.
 - Funcionários: `demo.ana`, `demo.pedro`, `demo.julia`.
 - As contas não administrativas usam a senha aleatória `DEMO_PASSWORD` de `.env.demo`. Todos os usuários ativos precisam trocar a senha no primeiro login. O seed não redefine senhas ao ser executado novamente.
+- Frota: o seed novo também cria 3 veículos fictícios (`ABC1D23`, `EMP03`, `CAM01`), os técnicos `demo.frota` (equipe Frota) e `demo.obras` (equipe Obras) e 4 chamados da Frota, um resolvido. Para um banco demo que já existe e tem usuários criados à mão, use `prisma/demo-fleet.ts` (`npx tsx prisma/demo-fleet.ts`, com `SEED_DEMO=true`, `DEMO_PASSWORD` e `DATABASE_URL` do `.env.demo`): ele cria só esses dados, é idempotente (não repete veículos, usuários ou chamados, não altera nem apaga nada) e se recusa a rodar fora de `central_suporte_demo`. Nunca rode no banco de produção.
 
 ## Modelo de dados
 
@@ -197,7 +198,7 @@ Os testes criam um **banco temporário exclusivo** no mesmo PostgreSQL, aplicam 
 
 `npm test` aceita arquivos como argumento (`npm test -- tests/management.test.ts`), útil durante o desenvolvimento; sem argumento roda a suíte inteira. Cobre: autenticação, senha incorreta, usuário inativo, sessão expirada/revogada, troca obrigatória, IDOR, permissões administrativas, criação/normalização de usuários, claim concorrente, status, espera/retomada, apoio, transferência, comentário, atendimento rápido, preservação de histórico e limitação de login. A suíte gerencial cobre senhas/PINs, categorias, complexidade, permissões, transferências, apoios, esperas múltiplas, coortes, filtros, mediana, timezone, CSV e paginação.
 
-`npm run test:e2e`: inicia build de produção na porta 3100, executa o cenário real pelo navegador (desktop e viewport mobile), valida área administrativa, GESTOR, timeline, manifest, ícones, cabeçalhos e rejeição de POST de outra origem. O cenário cobre as duas equipes: cadastro de técnico com equipe, abertura com escolha de equipe, fila isolada por equipe, apoio entre equipes e download do PDF gerencial. Também executa axe para regras WCAG A/AA nas telas de login, administração (inclusive o cadastro com equipe), funcionário (inclusive a abertura com escolha de equipe), detalhe resolvido e atendimento rápido, panorama, equipe e detalhes gerenciais. Valida classificação técnica, filtros e CSV no navegador. Usa Chrome local quando encontrado. Caso contrário, instale apenas o navegador de teste com `npx playwright install chromium`. Screenshots e traces de falhas ficam em `test-results/`.
+`npm run test:e2e`: inicia build de produção na porta 3100, executa o cenário real pelo navegador (desktop e viewport mobile), valida área administrativa, GESTOR, timeline, manifest, ícones, cabeçalhos e rejeição de POST de outra origem. O cenário cobre as equipes: cadastro de técnico com equipe, abertura com escolha de equipe, fila isolada por equipe, apoio entre equipes e download do PDF gerencial. Também executa axe para regras WCAG A/AA nas telas de login, administração (inclusive o cadastro com equipe), funcionário (inclusive a abertura com escolha de equipe), detalhe resolvido e atendimento rápido, panorama, equipe e detalhes gerenciais. Valida classificação técnica, filtros e CSV no navegador. Usa Chrome local quando encontrado. Caso contrário, instale apenas o navegador de teste com `npx playwright install chromium`. Screenshots e traces de falhas ficam em `test-results/`.
 
 Validação da entrega: **129 testes de integração e 6 testes E2E**, lint sem avisos, TypeScript sem erros, build de produção aprovado e auditoria npm sem vulnerabilidades conhecidas. As verificações automáticas de acessibilidade não substituem uma avaliação manual completa com tecnologias assistivas.
 
@@ -296,7 +297,7 @@ Payload: número do chamado, tipo do evento e filial; sem descrição, comentár
 | Comentário do solicitante cadastrado | Responsável e apoios atuais          |
 | Comentário de TI/ADMIN               | Solicitante cadastrado               |
 | Resolução                            | Solicitante cadastrado               |
-| Material chegou ao mínimo | Técnicos das duas equipes, gestores e ADMIN (uma vez por queda) |
+| Material chegou ao mínimo | Técnicos de todas as equipes, gestores e ADMIN (uma vez por queda) |
 
 Sempre excluímos o autor. Atendimento Rápido não dispara alerta coletivo; solicitante textual nunca recebe push. GESTOR não recebe links operacionais aos quais não tem acesso. Apoio removido, assumir e mudanças intermediárias de status atualizam telas, mas não geram push extra.
 

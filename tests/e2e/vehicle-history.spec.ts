@@ -45,8 +45,9 @@ test.beforeAll(async () => {
 });
 // vehicles.spec (runs next) assumes the organization has no vehicles yet, so leave none behind.
 test.afterAll(async () => {
-  await db.ticket.deleteMany({ where: { vehicleId } });
-  await db.vehicle.delete({ where: { id: vehicleId } });
+  // Prisma trata `where: { vehicleId: undefined }` como "sem filtro": só apaga se o setup chegou ao fim.
+  if (ticketId) await db.ticket.deleteMany({ where: { id: ticketId, vehicleId } });
+  if (vehicleId) await db.vehicle.delete({ where: { id: vehicleId } });
   await db.$disconnect();
 });
 
