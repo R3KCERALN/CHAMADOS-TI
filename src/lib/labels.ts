@@ -55,3 +55,16 @@ export const complexityLabels = {
   ALTA: 'Alta',
   CRITICA: 'Crítica',
 };
+// Linha do tempo de VEICULO_ALTERADO: os ids vêm do metadata do evento e os códigos de uma consulta.
+export function vehicleChangeLabel(metadata: unknown, codes: Map<string, string>) {
+  const { previousVehicleId, nextVehicleId } = (
+    metadata && typeof metadata === 'object' ? metadata : {}
+  ) as Record<string, unknown>;
+  const code = (vehicleId: unknown) =>
+    typeof vehicleId === 'string' ? codes.get(vehicleId) || 'outro veículo' : 'sem veículo';
+  if (typeof previousVehicleId !== 'string' && typeof nextVehicleId === 'string')
+    return `Veículo informado: ${code(nextVehicleId)}`;
+  if (typeof previousVehicleId !== 'string' && typeof nextVehicleId !== 'string')
+    return 'Veículo alterado';
+  return `Veículo alterado de ${code(previousVehicleId)} para ${code(nextVehicleId)}`;
+}

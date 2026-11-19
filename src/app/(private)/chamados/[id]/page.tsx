@@ -36,6 +36,7 @@ import {
   ticketNumber,
   statusLabels,
   complexityLabels,
+  vehicleChangeLabel,
 } from '@/lib/labels';
 // Team ids are stored in the event metadata; the names come from the organization's teams.
 function teamMove(metadata: unknown, names: Map<string, string>) {
@@ -50,14 +51,6 @@ function vehicleIdsOf(metadata: unknown) {
   if (!metadata || typeof metadata !== 'object') return [];
   const { previousVehicleId, nextVehicleId } = metadata as Record<string, unknown>;
   return [previousVehicleId, nextVehicleId].filter((v): v is string => typeof v === 'string');
-}
-function vehicleChange(metadata: unknown, codes: Map<string, string>) {
-  const { previousVehicleId, nextVehicleId } = (
-    metadata && typeof metadata === 'object' ? metadata : {}
-  ) as Record<string, unknown>;
-  const code = (vehicleId: unknown) =>
-    typeof vehicleId === 'string' ? codes.get(vehicleId) || 'outro veículo' : 'sem veículo';
-  return `Veículo alterado de ${code(previousVehicleId)} para ${code(nextVehicleId)}`;
 }
 function Hidden({ id, intent }: { id: string; intent: string }) {
   return (
@@ -431,7 +424,9 @@ export default async function TicketPage({
                       <p className="event-detail">{waitingLabels[event.waitingReason]}</p>
                     )}
                     {event.type === 'VEICULO_ALTERADO' && (
-                      <p className="event-detail">{vehicleChange(event.metadata, vehicleCodes)}</p>
+                      <p className="event-detail">
+                        {vehicleChangeLabel(event.metadata, vehicleCodes)}
+                      </p>
                     )}
                     {event.type === 'CATEGORIA_ALTERADA' && (
                       <p className="event-detail">
@@ -515,7 +510,7 @@ export default async function TicketPage({
                 />
                 <Submit className="button secondary">Corrigir localização</Submit>
               </ActionForm>
-              {isFleet && (
+              {isFleet && (canSetVehicle || (!ticket.vehicle && ticket.status !== 'RESOLVIDO')) && (
                 <>
                   <h2>Veículo</h2>
                   {!ticket.vehicle && ticket.status !== 'RESOLVIDO' && (

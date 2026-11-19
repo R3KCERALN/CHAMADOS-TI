@@ -22,6 +22,31 @@ export function VehicleField({
     const code = compact(text);
     return vehicles.find((v) => v.label.toLowerCase() === typed || v.code === code);
   };
+  if (vehicles.length === 0)
+    return (
+      <div className="field">
+        <label htmlFor={`${uid}-input`}>Veículo</label>
+        {/* Controle obrigatório, vazio e só para leitores de tela: o navegador bloqueia o envio e a
+            mensagem de validade explica o motivo. O servidor também recusa sem veículo. */}
+        <input
+          id={`${uid}-input`}
+          name="vehicleLabel"
+          type="text"
+          className="sr-only"
+          required
+          aria-describedby={`${uid}-empty ${uid}-error`}
+          ref={(input) =>
+            input?.setCustomValidity('Nenhum veículo cadastrado. Avise o administrador.')
+          }
+        />
+        <input type="hidden" name="vehicleId" value="" />
+        <p id={`${uid}-empty`} className="field-hint">
+          Nenhum veículo cadastrado. Avise o administrador para cadastrar o veículo antes de abrir
+          chamados para a Frota.
+        </p>
+        <FieldError name="vehicleId" id={`${uid}-error`} />
+      </div>
+    );
   return (
     <div className="field">
       <label htmlFor={`${uid}-input`}>Veículo</label>
