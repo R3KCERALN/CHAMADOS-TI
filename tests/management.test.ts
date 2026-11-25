@@ -808,3 +808,35 @@ test('chamado PENDENTE de confirmação conta como resolvido e fora do backlog',
   assert.equal(data.summary.pending, 0);
   assert.equal(data.summary.incomplete, 0);
 });
+test('participação principal termina na resolução: período dentro da espera do solicitante não conta', async () => {
+  const { requester, department, open } = await reopening();
+  const ticket = await open();
+  await claimTicket(tech, ticket.id);
+  await changeStatus(tech, ticket.id, { status: 'RESOLVIDO' });
+  await rejectResolution(requester, ticket.id, 'Continua com defeito.');
+  // Resolved on day 10, rejected on day 15: the wait for the requester is the days in between.
+  const day = (d: number, h: number) => new Date(Date.UTC(2026, 8, d, h));
+  const shift = (type: EventType, to: Date) =>
+    db.ticketEvent.updateMany({ where: { ticketId: ticket.id, type }, data: { createdAt: to } });
+  await shift('CRIADO', day(10, 12));
+  await shift('ASSUMIDO', day(10, 13));
+  await shift('RESOLVIDO', day(10, 14));
+  await shift('REABERTO', day(15, 12));
+  await db.ticket.update({
+    where: { id: ticket.id },
+    data: { createdAt: day(10, 12), startedAt: day(10, 13) },
+  });
+  const principal = async (inicio: string, fim: string) => {
+    const report = await teamReport(
+      manager,
+      { periodo: 'personalizado', inicio, fim, department },
+      now,
+    );
+    const row = report.rows.find((r) => r.id === tech);
+    assert.ok(row);
+    return row.principal;
+  };
+  assert.equal(await principal('2026-09-10', '2026-09-10'), 1);
+  assert.equal(await principal('2026-09-12', '2026-09-13'), 0);
+  assert.equal(await principal('2026-09-16', '2026-09-17'), 1);
+});
