@@ -402,3 +402,112 @@ test('grants deixam o histórico de estoque somente de acréscimo', async () => 
   assert.ok(!revoke.includes('StockPhoto'));
   assert.ok(!revoke.includes('StockAlert'));
 });
+test('migration da confirmação cria enum, colunas anuláveis, eventos, índice parcial e CHECK', async () => {
+  assert.match(new URL(process.env.DATABASE_URL!).pathname, /^\/central_test_/);
+  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    const values = async (type: string) =>
+      (
+        await client.query(
+          `SELECT e.enumlabel FROM pg_enum e JOIN pg_type t ON t.oid=e.enumtypid WHERE t.typname=$1 ORDER BY e.enumsortorder`,
+          [type],
+        )
+      ).rows.map((r) => r.enumlabel);
+    assert.deepEqual(await values('TicketConfirmation'), ['PENDENTE', 'CONFIRMADA', 'AUTOMATICA']);
+    const events = await values('EventType');
+    for (const e of ['CONFIRMADO', 'CONFIRMADO_AUTOMATICO', 'CONFIRMACAO_LEMBRETE'])
+      assert.ok(events.includes(e), e);
+    const columns = (
+      await client.query(
+        `SELECT column_name, is_nullable, column_default FROM information_schema.columns
+         WHERE table_schema='public' AND table_name='Ticket' AND column_name LIKE 'confirm%' ORDER BY column_name`,
+      )
+    ).rows;
+    assert.deepEqual(
+      columns.map((c) => c.column_name),
+      ['confirmationDueAt', 'confirmationReminderAt', 'confirmationStatus', 'confirmedAt'],
+    );
+    for (const c of columns) {
+      assert.equal(c.is_nullable, 'YES', c.column_name);
+      assert.equal(c.column_default, null, c.column_name);
+    }
+    const index = (
+      await client.query(
+        `SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND indexname='Ticket_confirmation_pending_idx'`,
+      )
+    ).rows;
+    assert.equal(index.length, 1);
+    assert.match(index[0].indexdef, /confirmationDueAt/);
+    assert.match(index[0].indexdef, /PENDENTE/);
+
+    await client.query('BEGIN');
+    const team = (
+      await client.query(`SELECT id, "organizationId" FROM "Team" WHERE key='TI' LIMIT 1`)
+    ).rows[0];
+    await client.query(
+      `INSERT INTO "Department"(id,"organizationId",name) VALUES ('confirm-dept',$1,'Confirmação')`,
+      [team.organizationId],
+    );
+    await client.query(
+      `INSERT INTO "User"(id,"organizationId","teamId","departmentId",name,username,"passwordHash",role,"updatedAt")
+       VALUES ('confirm-tech',$1,$2,'confirm-dept','Técnico','confirm.tech','hash-fixture','TI',CURRENT_TIMESTAMP)`,
+      [team.organizationId, team.id],
+    );
+    await client.query(
+      `INSERT INTO "Ticket"(id,"organizationId","teamId",description,impact,"requesterName","updatedAt",status,"assigneeId","startedAt")
+       VALUES ('confirm-fixture',$1,$2,'Fixture da confirmação','BAIXO','Fixture',CURRENT_TIMESTAMP,'EM_ATENDIMENTO','confirm-tech',CURRENT_TIMESTAMP)`,
+      [team.organizationId, team.id],
+    );
+    const fresh = (await client.query(`SELECT * FROM "Ticket" WHERE id='confirm-fixture'`)).rows[0];
+    for (const column of [
+      'confirmationStatus',
+      'confirmationDueAt',
+      'confirmedAt',
+      'confirmationReminderAt',
+    ])
+      assert.equal(fresh[column], null, column);
+    const rejects = async (sql: string) => {
+      await client.query('SAVEPOINT s');
+      await assert.rejects(client.query(sql), (error: { code?: string; message?: string }) => {
+        assert.equal(error.code, '23514');
+        assert.match(error.message!, /Ticket_confirmation_check/);
+        return true;
+      });
+      await client.query('ROLLBACK TO SAVEPOINT s');
+    };
+    const update = (set: string) => `UPDATE "Ticket" SET ${set} WHERE id='confirm-fixture'`;
+    // PENDENTE sem prazo
+    await rejects(
+      update(`status='RESOLVIDO', "resolvedAt"=CURRENT_TIMESTAMP, "confirmationStatus"='PENDENTE'`),
+    );
+    // PENDENTE com status diferente de RESOLVIDO
+    await rejects(
+      update(
+        `status='EM_ATENDIMENTO', "confirmationStatus"='PENDENTE', "confirmationDueAt"=CURRENT_TIMESTAMP`,
+      ),
+    );
+    // CONFIRMADA sem confirmedAt
+    await rejects(
+      update(
+        `status='RESOLVIDO', "resolvedAt"=CURRENT_TIMESTAMP, "confirmationStatus"='CONFIRMADA'`,
+      ),
+    );
+    // prazo preenchido com confirmationStatus nulo
+    await rejects(update(`"confirmationDueAt"=CURRENT_TIMESTAMP`));
+    // combinações válidas
+    await client.query(
+      update(
+        `status='RESOLVIDO', "resolvedAt"=CURRENT_TIMESTAMP, "confirmationStatus"='PENDENTE', "confirmationDueAt"=CURRENT_TIMESTAMP`,
+      ),
+    );
+    await client.query(
+      update(
+        `"confirmationStatus"='AUTOMATICA', "confirmationDueAt"=NULL, "confirmedAt"=CURRENT_TIMESTAMP`,
+      ),
+    );
+  } finally {
+    await client.query('ROLLBACK');
+    await client.end();
+  }
+});

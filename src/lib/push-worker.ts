@@ -27,7 +27,9 @@ const titles: Record<string, string> = {
   APOIO_ADICIONADO: 'Você foi adicionado como apoio',
   EQUIPE_ALTERADA: 'Chamado recebido de outra equipe',
   COMENTARIO: 'Novo comentário',
-  RESOLVIDO: 'Chamado resolvido',
+  RESOLVIDO: 'Chamado resolvido, confirme',
+  REABERTO: 'Chamado reaberto',
+  CONFIRMACAO_LEMBRETE: 'Confirme o chamado resolvido',
 };
 
 export async function dispatchPushBatch(sender: PushSender = send) {

@@ -34,12 +34,15 @@ export const eventLabels = {
   RESPONSAVEL_ALTERADO: 'Responsável transferido',
   COMENTARIO: 'Comentário adicionado',
   RESOLVIDO: 'Chamado resolvido',
-  REABERTO: 'Chamado reaberto',
+  REABERTO: 'Solicitante informou que continua com problema',
   CATEGORIA_ALTERADA: 'Categoria técnica alterada',
   LOCALIZACAO_ALTERADA: 'Localização corrigida',
   COMPLEXIDADE_ALTERADA: 'Complexidade alterada',
   EQUIPE_ALTERADA: 'Equipe alterada',
   VEICULO_ALTERADO: 'Veículo alterado',
+  CONFIRMADO: 'Confirmado pelo solicitante',
+  CONFIRMADO_AUTOMATICO: 'Fechado automaticamente por falta de resposta',
+  CONFIRMACAO_LEMBRETE: 'Lembrete de confirmação enviado',
 };
 export const formatDate = (date: Date) =>
   new Intl.DateTimeFormat('pt-BR', {

@@ -50,6 +50,16 @@ enum EventType {
   LOCALIZACAO_ALTERADA
   EQUIPE_ALTERADA
   VEICULO_ALTERADO
+  CONFIRMADO
+  CONFIRMADO_AUTOMATICO
+  CONFIRMACAO_LEMBRETE
+}
+// Confirmation of closure. The CHECK "Ticket_confirmation_check" and the partial index
+// "Ticket_confirmation_pending_idx" live only in the migration (Prisma cannot express them).
+enum TicketConfirmation {
+  PENDENTE
+  CONFIRMADA
+  AUTOMATICA
 }
 enum Complexity {
   BAIXA
@@ -211,6 +221,10 @@ model Ticket {
   stockMovements  StockMovement[]
   vehicleId String?
   vehicle Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  confirmationStatus TicketConfirmation?
+  confirmationDueAt DateTime?
+  confirmedAt DateTime?
+  confirmationReminderAt DateTime?
   @@index([organizationId, createdAt])
   @@index([organizationId, resolvedAt])
   @@index([organizationId, status])
