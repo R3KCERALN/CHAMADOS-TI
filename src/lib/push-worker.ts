@@ -4,6 +4,7 @@ import { db } from './db';
 import { APP_ORGANIZATION_ID } from './config';
 import { pushConfig, validPushEndpoint } from './push-config';
 import { ticketNumber } from './labels';
+import { runConfirmationSweep } from './confirmation-sweep';
 
 export type PushSender = (
   subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
@@ -172,7 +173,8 @@ export function startPushWorker() {
   const state = globalThis as unknown as { pushWorker?: ReturnType<typeof setInterval> };
   if (state.pushWorker) return;
   let running = false,
-    lastCleanup = 0;
+    lastCleanup = 0,
+    lastSweep = 0;
   const tick = async () => {
     if (running) return;
     running = true;
@@ -181,6 +183,10 @@ export function startPushWorker() {
       if (Date.now() - lastCleanup > 3600000) {
         await cleanupPushBookkeeping();
         lastCleanup = Date.now();
+      }
+      if (Date.now() - lastSweep > 15 * 60 * 1000) {
+        await runConfirmationSweep();
+        lastSweep = Date.now();
       }
     } catch {
       console.error('push_worker_failed');

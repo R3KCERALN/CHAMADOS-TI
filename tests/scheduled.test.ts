@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { db } from '../src/lib/db';
 import { stockFixture } from './stock-fixtures';
+import { syntheticCnpj } from './fixtures';
+import { createTicket, claimTicket, changeStatus } from '../src/lib/services';
 import { createItem, recordOffTicketUse } from '../src/lib/stock-service';
 import { reviewAuthorization } from '../src/lib/stock-review';
 import { processAuthorizationPhoto } from '../src/lib/stock-photo';
@@ -108,4 +110,37 @@ test('rodada envia outbox, expira foto e lease impede envio concorrente duplicad
     'SENT',
   );
   assert.equal(await db.stockPhoto.count({ where: { movementId: movement.id } }), 0);
+});
+test('rodada fecha chamado vencido e informa os contadores da confirmação', async () => {
+  const f = await stockFixture();
+  const company = await db.company.create({
+    data: {
+      organizationId: f.organizationId,
+      displayName: 'Filial ' + randomUUID().slice(0, 8),
+      cnpj: syntheticCnpj(),
+    },
+  });
+  await db.user.update({ where: { id: f.employee }, data: { primaryCompanyId: company.id } });
+  const ticket = await createTicket(f.employee, {
+    description: 'Chamado do portal.',
+    impact: 'BAIXO',
+    companyId: company.id,
+    teamId: f.ti,
+  });
+  await claimTicket(f.tech, ticket.id);
+  await changeStatus(f.tech, ticket.id, { status: 'RESOLVIDO' });
+  assert.equal(
+    (await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } })).confirmationStatus,
+    'PENDENTE',
+  );
+  const result = await runScheduledMaintenance({
+    dispatch: async () => 0,
+    now: new Date(Date.now() + 4 * 86400000),
+  });
+  assert.equal(typeof result.confirmationReminders, 'number');
+  assert.ok(result.confirmationsClosed >= 1);
+  assert.equal(
+    (await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } })).confirmationStatus,
+    'AUTOMATICA',
+  );
 });

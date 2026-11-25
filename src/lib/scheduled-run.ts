@@ -3,6 +3,7 @@ import { performance } from 'node:perf_hooks';
 import { validCronSecret } from './hosting';
 import { db } from './db';
 import { cleanupPushBookkeeping, dispatchPushBatch } from './push-worker';
+import { runConfirmationSweep } from './confirmation-sweep';
 import { purgeExpiredPhotos } from './stock-review';
 
 export function scheduledAuthorized(authorization: string | null, secret?: string): boolean {
@@ -16,9 +17,17 @@ export async function runScheduledMaintenance(
     now?: Date;
     budgetMs?: number;
   } = {},
-): Promise<{ pushJobs: number; photosPurged: number; databaseBytes: number }> {
+): Promise<{
+  pushJobs: number;
+  photosPurged: number;
+  databaseBytes: number;
+  confirmationsClosed: number;
+  confirmationReminders: number;
+}> {
   const dispatch = options.dispatch ?? (() => dispatchPushBatch());
   const started = performance.now();
+  // Before the dispatch loop so the reminders leave in the same run.
+  const confirmations = await runConfirmationSweep(options.now);
   let pushJobs = 0,
     batch: number;
   do {
@@ -30,5 +39,11 @@ export async function runScheduledMaintenance(
   const [size] = await db.$queryRaw<
     { bytes: bigint }[]
   >`SELECT pg_database_size(current_database()) AS bytes`;
-  return { pushJobs, photosPurged, databaseBytes: Number(size.bytes) };
+  return {
+    pushJobs,
+    photosPurged,
+    databaseBytes: Number(size.bytes),
+    confirmationsClosed: confirmations.closed,
+    confirmationReminders: confirmations.reminded,
+  };
 }

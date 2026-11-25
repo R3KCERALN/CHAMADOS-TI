@@ -22,6 +22,12 @@ export async function queueEventNotifications(tx: Prisma.TransactionClient, even
     recipients = { id: event.targetUserId };
   else if (event.type === 'RESOLVIDO' && ticket.requesterId)
     recipients = { id: ticket.requesterId };
+  else if (event.type === 'CONFIRMACAO_LEMBRETE' && ticket.requesterId)
+    recipients = { id: ticket.requesterId };
+  else if (event.type === 'REABERTO')
+    recipients = ticket.assigneeId
+      ? { id: ticket.assigneeId }
+      : { role: 'TI', teamId: ticket.teamId };
   else if (event.type === 'COMENTARIO') {
     if (event.actorId === ticket.requesterId)
       recipients = {
