@@ -14,6 +14,8 @@ import {
   createTicket,
   claimTicket,
   changeStatus,
+  confirmResolution,
+  rejectResolution,
   getTicket,
   listTickets,
   moveTicketTeam,
@@ -56,7 +58,9 @@ before(async () => {
         (
           await db.user.create({
             data: {
-              name: `Pessoa ${role} ${id()}`,
+              // Technicians sort first: the team report lists only 20 people ordered by name and the
+              // shared test database holds many other active technicians by now.
+              name: `${role === 'TI' ? 'Aaa' : 'Pessoa'} ${role} ${id()}`,
               username: `test.${id()}`,
               role,
               organizationId,
@@ -653,4 +657,154 @@ test('mover de equipe encerra a participação principal de quem era o responsá
   assert.equal(await principal('2026-09-11', '2026-09-12'), 0);
   assert.equal(await principal('2026-09-10', '2026-09-10', eletrica), 1);
   assert.equal(await principal('2026-09-11', '2026-09-12', eletrica), undefined);
+});
+
+// Reopened tickets (confirmação dupla): built through the services, read through the screens' functions.
+async function reopening() {
+  const department = (
+    await db.department.create({ data: { organizationId, name: `Reaberto ${id()}` } })
+  ).id;
+  const requester = (
+    await db.user.create({
+      data: {
+        name: `Solicitante ${id()}`,
+        username: `reab.${id()}`,
+        role: 'FUNCIONARIO',
+        organizationId,
+        primaryCompanyId,
+        departmentId: department,
+        passwordHash: await hashPassword('123456'),
+        mustChangePassword: false,
+      },
+    })
+  ).id;
+  const open = () =>
+    createTicket(requester, {
+      description: 'Chamado para testar a reabertura.',
+      impact: 'BAIXO',
+      teamId: tiTeam,
+    });
+  const filters = { periodo: 'hoje', department };
+  const row = async (number: number) =>
+    (await exportRows(manager, filters, new Date())).find((r) => r.number === number)!;
+  const view = () => overview(manager, filters, new Date());
+  const at = async (ticketId: string, type: EventType, nth = 0) =>
+    (await db.ticketEvent.findMany({ where: { ticketId, type }, orderBy: { sequence: 'asc' } }))[
+      nth
+    ].createdAt.getTime();
+  return { department, requester, open, row, view, at, filters };
+}
+test('chamado recusado volta ao backlog com tempos confiáveis e ativo sem a espera do solicitante', async () => {
+  const { requester, open, row, view, at } = await reopening();
+  const ticket = await open();
+  await claimTicket(tech, ticket.id);
+  await changeStatus(tech, ticket.id, { status: 'RESOLVIDO' });
+  await rejectResolution(requester, ticket.id, 'Continua com defeito.');
+  const reopened = await row(ticket.number);
+  assert.equal(reopened.status, 'EM_ATENDIMENTO');
+  assert.equal(reopened.resolvedAt, null);
+  assert.notEqual(reopened.assignee, null);
+  assert.notEqual(reopened.waiting_seconds, null);
+  assert.notEqual(reopened.active_seconds, null);
+  const firstStretch = (await at(ticket.id, 'RESOLVIDO')) - (await at(ticket.id, 'ASSUMIDO'));
+  const secondStretchMax = Date.now() - (await at(ticket.id, 'REABERTO'));
+  // The second stretch is still open (up to the query instant); the wait for the requester is not counted.
+  assert.ok(reopened.active_seconds! * 1000 >= firstStretch);
+  assert.ok(reopened.active_seconds! * 1000 <= firstStretch + secondStretchMax + 1);
+  const data = await view();
+  assert.equal(data.summary.pending, 1);
+  assert.equal(data.summary.attending, 1);
+  assert.equal(data.summary.resolved, 0);
+  assert.equal(data.summary.incomplete, 0);
+});
+test('chamado resolvido pela segunda vez conta uma resolução, no segundo resolvedAt, com a soma dos dois trechos', async () => {
+  const { requester, open, row, view, at, filters } = await reopening();
+  const ticket = await open();
+  await claimTicket(tech, ticket.id);
+  await changeStatus(tech, ticket.id, { status: 'RESOLVIDO' });
+  await rejectResolution(requester, ticket.id, 'Continua com defeito.');
+  await changeStatus(tech, ticket.id, { status: 'RESOLVIDO' });
+  await confirmResolution(requester, ticket.id);
+  const saved = await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } });
+  assert.equal(saved.resolvedAt!.getTime(), await at(ticket.id, 'RESOLVIDO', 1));
+  const resolved = await row(ticket.number);
+  assert.equal(resolved.resolvedAt!.getTime(), saved.resolvedAt!.getTime());
+  assert.equal(resolved.assignee, (await db.user.findUniqueOrThrow({ where: { id: tech } })).name);
+  assert.equal(
+    resolved.total_seconds,
+    (saved.resolvedAt!.getTime() - saved.createdAt.getTime()) / 1000,
+  );
+  const stretches =
+    (await at(ticket.id, 'RESOLVIDO', 0)) -
+    (await at(ticket.id, 'ASSUMIDO')) +
+    ((await at(ticket.id, 'RESOLVIDO', 1)) - (await at(ticket.id, 'REABERTO')));
+  assert.ok(Math.abs(resolved.active_seconds! - stretches / 1000) < 0.001);
+  assert.notEqual(resolved.waiting_seconds, null);
+  const data = await view();
+  assert.equal(data.summary.resolved, 1);
+  assert.equal(data.summary.pending, 0);
+  assert.equal(data.summary.incomplete, 0);
+  assert.equal(data.summary.total.count, 1);
+  assert.equal(data.summary.active.count, 1);
+  assert.ok(Math.abs(data.summary.active.median! - stretches / 1000) < 0.001);
+  // The technician's report credits exactly one resolution to the final assignee.
+  const team = await teamReport(manager, { ...filters, technician: tech }, new Date());
+  assert.equal(team.rows.find((r) => r.id === tech)?.resolved, 1);
+});
+test('chamado recusado que volta NOVO fica no backlog como novo e sem o responsável anterior', async () => {
+  const { requester, department, open, row, view } = await reopening();
+  const gone = (
+    await db.user.create({
+      data: {
+        name: `Aaa Reaberto ${id()}`,
+        username: `reab.${id()}`,
+        role: 'TI',
+        organizationId,
+        teamId: tiTeam,
+        departmentId: department,
+        passwordHash: await hashPassword('123456'),
+        mustChangePassword: false,
+      },
+    })
+  ).id;
+  const ticket = await open();
+  await claimTicket(gone, ticket.id);
+  await changeStatus(gone, ticket.id, { status: 'RESOLVIDO' });
+  await db.user.update({ where: { id: gone }, data: { active: false } });
+  await rejectResolution(requester, ticket.id, 'Continua com defeito.');
+  const reopened = await row(ticket.number);
+  assert.equal(reopened.status, 'NOVO');
+  assert.equal(reopened.assignee, null);
+  assert.notEqual(reopened.waiting_seconds, null);
+  assert.notEqual(reopened.first_response, null);
+  const data = await view();
+  assert.equal(data.summary.new, 1);
+  assert.equal(data.summary.pending, 1);
+  assert.equal(data.summary.resolved, 0);
+  assert.equal(data.summary.incomplete, 0);
+  const team = await teamReport(manager, { periodo: 'hoje', department }, new Date());
+  const previous = team.rows.find((r) => r.id === gone);
+  // Sorted first and deactivated, so the report lists it (it kept a historical participation) and shows no portfolio.
+  assert.ok(previous);
+  assert.equal(previous.principal, 1);
+  assert.equal(previous.pending, 0);
+  assert.equal(previous.attending, 0);
+  assert.equal(previous.resolved, 0);
+});
+test('chamado PENDENTE de confirmação conta como resolvido e fora do backlog', async () => {
+  const { open, row, view } = await reopening();
+  const ticket = await open();
+  await claimTicket(tech, ticket.id);
+  await changeStatus(tech, ticket.id, { status: 'RESOLVIDO' });
+  assert.equal(
+    (await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } })).confirmationStatus,
+    'PENDENTE',
+  );
+  const pending = await row(ticket.number);
+  assert.equal(pending.status, 'RESOLVIDO');
+  assert.notEqual(pending.active_seconds, null);
+  const data = await view();
+  assert.equal(data.summary.resolved, 1);
+  assert.equal(data.summary.pending, 0);
+  assert.equal(data.summary.incomplete, 0);
 });

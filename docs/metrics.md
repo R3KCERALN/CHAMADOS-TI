@@ -99,7 +99,7 @@ Leitura em lotes de 500, por número sequencial, dentro de uma transação repea
 
 Não calculamos horas individuais trabalhadas, utilização percentual, custo, SLA, score de complexidade, eficiência pessoal, ranking nem “melhor/pior técnico”. Não há dados de jornada, dedicação exclusiva ou metas de capacidade que sustentem esses números. Sobrecarga é investigada pela combinação de backlog, espera, complexidade e contexto, sem rótulo automático.
 
-Não reconstruímos a classificação antiga por período nem reabrimos chamados. Nenhuma métrica depende de reabertura nesta entrega. Reabertura futura exigirá atualizar este contrato e os testes para ciclos múltiplos.
+Não reconstruímos a classificação antiga por período. A reabertura por recusa do solicitante é tratada em “Confirmação e reabertura”, abaixo.
 
 ## Organização, filial, unidade e solicitantes — V1.2
 
@@ -147,3 +147,15 @@ Telas `/gestor/veiculos` (lista) e `/gestor/veiculos/[id]` (histórico), só par
 - **Tempo total:** `resolvedAt − createdAt` em minutos, só para resolvidos; chamado aberto aparece como "—", nunca zero.
 - **Histórico:** número, abertura, categoria, situação, responsável final e tempo total, do mais recente ao mais antigo. Não traz descrição, solicitante, comentários nem fotos. Só o ADMIN tem link para o chamado; o GESTOR vê o número como texto, porque não acessa o detalhe operacional.
 - Ordem da lista: chamados no período (maior primeiro), depois código. 50 linhas por página.
+
+## Confirmação e reabertura
+
+Resolver um chamado de solicitante FUNCIONARIO ativo o deixa `RESOLVIDO` com confirmação `PENDENTE`; o solicitante confirma ou recusa. A recusa registra um evento `REABERTO` (de RESOLVIDO para EM_ATENDIMENTO ou NOVO) e o chamado pode ser resolvido de novo, em ciclos múltiplos.
+
+- **A resolução que conta é a última.** A recusa limpa `resolvedAt`; o chamado deixa de ser resolvido no período e a resolução só passa a existir quando for resolvido outra vez. A segunda resolução conta uma única vez, no período do segundo `resolvedAt`, creditada ao responsável final, e o tempo total até resolução usa esse segundo `resolvedAt`.
+- **Backlog:** o chamado recusado volta ao backlog atual (EM_ATENDIMENTO se o responsável continua apto, NOVO sem responsável caso contrário). O responsável anterior de um chamado devolvido a NOVO não é principal atual e não tem carteira nele; a participação histórica no período continua contando.
+- **Tempos continuam disponíveis.** `REABERTO` é uma transição de estado reconhecida no encadeamento do histórico (a lista de transições e os intervalos de responsabilidade), logo o chamado reaberto não vira “histórico insuficiente”.
+- **O intervalo de espera pelo solicitante não é tempo do técnico.** O estado RESOLVIDO não inicia intervalo operacional: o tempo ativo é a soma dos trechos em atendimento antes da recusa e depois dela, sem o período entre a resolução e a recusa; esse período também não é espera (AGUARDANDO).
+- **Chamado PENDENTE conta como resolvido:** está `RESOLVIDO`, entra nas resoluções do período e fora do backlog, sem esperar a confirmação.
+- **Recusa que devolve NOVO limpa `startedAt`**, exigência do CHECK `assignment_matches_status` (o mesmo caso da mudança de equipe). A primeira resposta continua sendo o primeiro evento ASSUMIDO, portanto não é afetada.
+- A contagem “aguardando confirmação” por filial fica para o perfil Gerente.
