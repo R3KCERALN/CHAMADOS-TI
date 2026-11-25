@@ -7,7 +7,14 @@ import { resolveLocation, validateUserLocations } from './organization-service';
 import { AppError } from './errors';
 import { requireTeam } from './teams';
 import { hashPassword, passwordChangeThrottleKey, publicUserSelect } from './auth-service';
-import { userSchema, ticketSchema, statusSchema, passwordSchema } from './validation';
+import {
+  userSchema,
+  ticketSchema,
+  statusSchema,
+  passwordSchema,
+  rejectionSchema,
+} from './validation';
+import { confirmationDueAt } from './confirmation';
 import type { Prisma, Role, Ticket } from '@/generated/prisma/client';
 type Tx = Prisma.TransactionClient;
 const techRoles: Role[] = ['TI', 'ADMIN'];
@@ -570,6 +577,21 @@ export async function changeStatus(actorId: string, ticketId: string, input: unk
       if (team?.key === 'FROTA') throw new AppError('Informe o veículo antes de resolver.', 409);
     }
     const occurredAt = new Date();
+    // Only an active FUNCIONARIO requester, other than the resolver, is asked to confirm. The
+    // requester comes from the locked ticket, never from the client.
+    const requester =
+      data.status === 'RESOLVIDO' && ticket.requesterId
+        ? await tx.user.findFirst({
+            where: {
+              id: ticket.requesterId,
+              organizationId: user.organizationId,
+              active: true,
+              role: 'FUNCIONARIO',
+            },
+            select: { id: true },
+          })
+        : null;
+    const pending = !!requester && requester.id !== actorId;
     await tx.ticket.update({
       where: { id: ticketId },
       data: {
@@ -577,6 +599,10 @@ export async function changeStatus(actorId: string, ticketId: string, input: unk
         waitingReason: data.status === 'AGUARDANDO' ? data.waitingReason : null,
         waitingNote: data.status === 'AGUARDANDO' ? data.note || null : null,
         resolvedAt: data.status === 'RESOLVIDO' ? occurredAt : null,
+        ...(pending && {
+          confirmationStatus: 'PENDENTE',
+          confirmationDueAt: confirmationDueAt(occurredAt),
+        }),
       },
     });
     await recordTicketEvent(tx, {
@@ -594,6 +620,92 @@ export async function changeStatus(actorId: string, ticketId: string, input: unk
         toStatus: data.status,
         waitingReason: data.status === 'AGUARDANDO' ? data.waitingReason : null,
         note: data.note || null,
+      },
+    });
+  });
+}
+// Only the requester of a resolved ticket still inside its confirmation window may answer; every
+// other caller, whatever the role, gets 404.
+async function pendingConfirmation(tx: Tx, actorId: string, ticketId: string) {
+  const user = await actor(tx, actorId);
+  const ticket = await lockedTicket(tx, ticketId, user.organizationId);
+  if (ticket.requesterId !== actorId) throw new AppError('Chamado não encontrado.', 404);
+  const now = new Date();
+  if (
+    ticket.status !== 'RESOLVIDO' ||
+    ticket.confirmationStatus !== 'PENDENTE' ||
+    !ticket.confirmationDueAt ||
+    ticket.confirmationDueAt <= now
+  )
+    throw new AppError('Este chamado não está aguardando confirmação.', 409);
+  return { user, ticket, now };
+}
+export async function confirmResolution(actorId: string, ticketId: string): Promise<void> {
+  return db.$transaction(async (tx) => {
+    const { ticket, now } = await pendingConfirmation(tx, actorId, ticketId);
+    await tx.ticket.update({
+      where: { id: ticket.id },
+      data: { confirmationStatus: 'CONFIRMADA', confirmedAt: now, confirmationDueAt: null },
+    });
+    await recordTicketEvent(tx, {
+      data: {
+        ticketId,
+        actorId,
+        type: 'CONFIRMADO',
+        createdAt: now,
+        fromStatus: 'RESOLVIDO',
+        toStatus: 'RESOLVIDO',
+      },
+    });
+  });
+}
+export async function rejectResolution(
+  actorId: string,
+  ticketId: string,
+  reason: unknown,
+): Promise<void> {
+  const data = rejectionSchema.parse({ reason });
+  return db.$transaction(async (tx) => {
+    const { user, ticket, now } = await pendingConfirmation(tx, actorId, ticketId);
+    // The previous assignee keeps the ticket only while still able to work on it.
+    const assignee = ticket.assigneeId
+      ? await tx.user.findFirst({
+          where: { id: ticket.assigneeId, organizationId: user.organizationId, active: true },
+          select: { id: true, role: true, teamId: true },
+        })
+      : null;
+    const keep =
+      assignee &&
+      (assignee.role === 'ADMIN' || (assignee.role === 'TI' && assignee.teamId === ticket.teamId))
+        ? assignee.id
+        : null;
+    const toStatus = keep ? 'EM_ATENDIMENTO' : 'NOVO';
+    await tx.ticket.update({
+      where: { id: ticketId },
+      data: {
+        status: toStatus,
+        assigneeId: keep,
+        // The NOVO check requires startedAt null, as in moveTicketTeam; claiming sets it again.
+        ...(!keep && { startedAt: null }),
+        resolvedAt: null,
+        waitingReason: null,
+        waitingNote: null,
+        confirmationStatus: null,
+        confirmationDueAt: null,
+        confirmedAt: null,
+        confirmationReminderAt: null,
+      },
+    });
+    await recordTicketEvent(tx, {
+      data: {
+        ticketId,
+        actorId,
+        targetUserId: keep,
+        type: 'REABERTO',
+        createdAt: now,
+        fromStatus: 'RESOLVIDO',
+        toStatus,
+        note: data.reason,
       },
     });
   });

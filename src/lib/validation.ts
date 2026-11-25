@@ -36,6 +36,9 @@ export const ticketSchema = z.object({
     .max(5000),
   impact: z.enum(['BLOQUEADO', 'PARCIAL', 'BAIXO']),
 });
+export const rejectionSchema = z.object({
+  reason: z.string().trim().min(3, 'Explique o que continua com problema.').max(1000),
+});
 export const statusSchema = z.object({
   status: z.enum(['EM_ATENDIMENTO', 'AGUARDANDO', 'RESOLVIDO']),
   waitingReason: z.enum(['USUARIO', 'FORNECEDOR', 'PECA', 'APROVACAO', 'OUTRO']).optional(),
