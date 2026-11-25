@@ -71,7 +71,14 @@ async function sweep(outcome: Outcome, now: Date): Promise<number> {
     take: BATCH,
   });
   let done = 0;
-  for (const { id } of candidates) if (await handle(id, outcome, now)) done++;
+  for (const { id } of candidates) {
+    try {
+      if (await handle(id, outcome, now)) done++;
+    } catch {
+      // One ticket (lock timeout, dropped connection, trigger error) must not stop the others.
+      console.error('confirmation_sweep_failed');
+    }
+  }
   return done;
 }
 

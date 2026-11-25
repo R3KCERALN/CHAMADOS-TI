@@ -1,4 +1,4 @@
-import { before, after, test } from 'node:test';
+import { before, after, test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { db } from '../src/lib/db';
@@ -261,4 +261,50 @@ test('the reminder pushes to the requester and the rejection to the assignee or 
   const [automatic] = await events(e, 'CONFIRMADO_AUTOMATICO');
   assert.ok(automatic);
   assert.equal(await db.pushDelivery.count({ where: { eventId: automatic.id } }), 0);
+});
+test('a failure while closing one ticket is logged and the others are still closed', async () => {
+  const a = await resolved();
+  const b = await resolved();
+  await dueIn(a, -1000);
+  await dueIn(b, -1000);
+  const pending = await db.ticket.findMany({
+    where: { confirmationStatus: 'PENDENTE', confirmationDueAt: { lte: new Date() } },
+    select: { id: true },
+  });
+  assert.ok(pending.length >= 2);
+  // Prisma's client cannot be spied on with node:test, so swap the method by hand.
+  const client = db as unknown as { $transaction: (...args: unknown[]) => Promise<unknown> };
+  const original = client.$transaction;
+  let failed = false;
+  client.$transaction = (...args: unknown[]) => {
+    if (!failed) {
+      failed = true;
+      return Promise.reject(new Error('falha simulada'));
+    }
+    return original.apply(db, args);
+  };
+  const log = mock.method(console, 'error', () => {});
+  let result: { reminded: number; closed: number };
+  try {
+    result = await runConfirmationSweep();
+  } finally {
+    client.$transaction = original;
+    log.mock.restore();
+  }
+  assert.deepEqual(
+    log.mock.calls.map((c) => c.arguments),
+    [['confirmation_sweep_failed']],
+  );
+  assert.equal(result.closed, pending.length - 1);
+  const states = await db.ticket.findMany({
+    where: { id: { in: pending.map((t) => t.id) } },
+    select: { confirmationStatus: true },
+  });
+  assert.equal(states.filter((t) => t.confirmationStatus === 'PENDENTE').length, 1);
+  assert.equal(
+    states.filter((t) => t.confirmationStatus === 'AUTOMATICA').length,
+    pending.length - 1,
+  );
+  // The ticket that failed is picked up by the next run.
+  assert.equal((await runConfirmationSweep()).closed, 1);
 });

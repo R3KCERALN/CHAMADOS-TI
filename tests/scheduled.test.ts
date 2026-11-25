@@ -1,4 +1,4 @@
-import { after, test } from 'node:test';
+import { after, test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
@@ -142,5 +142,32 @@ test('rodada fecha chamado vencido e informa os contadores da confirmação', as
   assert.equal(
     (await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } })).confirmationStatus,
     'AUTOMATICA',
+  );
+});
+test('falha da varredura de confirmação não impede o despacho, a limpeza e o expurgo', async () => {
+  // Prisma's client cannot be spied on with node:test, so swap the method by hand.
+  const delegate = db.ticket as unknown as { findMany: unknown };
+  const original = delegate.findMany;
+  delegate.findMany = () => Promise.reject(new Error('falha simulada'));
+  const log = mock.method(console, 'error', () => {});
+  let dispatched = 0;
+  try {
+    const result = await runScheduledMaintenance({
+      dispatch: async () => {
+        dispatched++;
+        return 0;
+      },
+    });
+    assert.equal(result.confirmationsClosed, 0);
+    assert.equal(result.confirmationReminders, 0);
+    assert.ok(result.databaseBytes > 0);
+  } finally {
+    delegate.findMany = original;
+    log.mock.restore();
+  }
+  assert.equal(dispatched, 1);
+  assert.deepEqual(
+    log.mock.calls.map((c) => c.arguments),
+    [['confirmation_sweep_failed']],
   );
 });

@@ -27,7 +27,13 @@ export async function runScheduledMaintenance(
   const dispatch = options.dispatch ?? (() => dispatchPushBatch());
   const started = performance.now();
   // Before the dispatch loop so the reminders leave in the same run.
-  const confirmations = await runConfirmationSweep(options.now);
+  let confirmations = { closed: 0, reminded: 0 };
+  try {
+    confirmations = await runConfirmationSweep(options.now);
+  } catch {
+    // A sweep-level failure must not block push dispatch, cleanup or the photo purge.
+    console.error('confirmation_sweep_failed');
+  }
   let pushJobs = 0,
     batch: number;
   do {
