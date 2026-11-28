@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { confirmationDueAt, resolvedLabel } from '../src/lib/confirmation';
+import { confirmationDaysLeft, confirmationDueAt, resolvedLabel } from '../src/lib/confirmation';
 import { eventLabels } from '../src/lib/labels';
 
 test('resolvedLabel distingue o estado de confirmação só para chamados resolvidos', () => {
@@ -17,6 +17,15 @@ test('confirmationDueAt soma 72 horas ao momento da resolução', () => {
     confirmationDueAt(new Date('2026-11-24T10:00:00Z')).toISOString(),
     '2026-11-27T10:00:00.000Z',
   );
+});
+test('confirmationDaysLeft arredonda para cima e nunca fica abaixo de 1', () => {
+  const now = new Date('2026-11-24T10:00:00Z');
+  const after = (hours: number) => new Date(now.getTime() + hours * 3_600_000);
+  assert.equal(confirmationDaysLeft(after(72), now), 3);
+  assert.equal(confirmationDaysLeft(after(49), now), 3);
+  assert.equal(confirmationDaysLeft(after(48), now), 2);
+  assert.equal(confirmationDaysLeft(after(1), now), 1);
+  assert.equal(confirmationDaysLeft(after(-5), now), 1);
 });
 test('rótulos dos eventos de confirmação', () => {
   assert.equal(eventLabels.CONFIRMADO, 'Confirmado pelo solicitante');

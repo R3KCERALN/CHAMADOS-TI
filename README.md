@@ -74,7 +74,9 @@ Migrations são aplicadas com `npm run db:migrate`. Para evoluir o schema em des
 
 Chamado aberto na equipe errada: o principal ou o ADMIN escolhe a **Nova equipe** em **Mudar de equipe** e clica em **Mover chamado**. O chamado volta como NOVO, sem responsável, na fila da equipe escolhida, com a categoria limpa e os apoios mantidos; a timeline registra o evento e só a equipe de destino é avisada. O ADMIN não troca a equipe de um técnico que ainda é responsável principal de chamados não resolvidos: transfira-os antes. Atendimento rápido usa a equipe de quem registra; o ADMIN escolhe a equipe.
 
-Fluxo: **NOVO → EM_ATENDIMENTO → AGUARDANDO → EM_ATENDIMENTO → RESOLVIDO**. Também é possível resolver diretamente de EM_ATENDIMENTO ou AGUARDANDO. Espera requer motivo; OUTRO exige detalhes. Reabertura está prevista no enum de auditoria, mas não é oferecida na V1.
+Fluxo: **NOVO → EM_ATENDIMENTO → AGUARDANDO → EM_ATENDIMENTO → RESOLVIDO**. Também é possível resolver diretamente de EM_ATENDIMENTO ou AGUARDANDO. Espera requer motivo; OUTRO exige detalhes.
+
+**Confirmação do solicitante.** Ao resolver, o chamado fica “Resolvido, aguardando confirmação” por 3 dias. O solicitante, e só ele (os demais recebem 404), responde no detalhe: “Resolveu” confirma; “Continua com problema” exige um motivo de até 1000 caracteres e reabre o chamado (evento `REABERTO` com o motivo; volta a Em atendimento com o mesmo responsável, se ainda ativo e da equipe, ou a Novo). Um dia antes do prazo o solicitante recebe um aviso; vencido o prazo, a rotina agendada fecha o chamado como “Resolvido, fechado automaticamente”. Não passam pela confirmação os chamados anteriores à funcionalidade, os sem solicitante com conta (atendimento rápido só com nome) e os resolvidos pelo próprio solicitante. Listas e relatórios de gestão, CSV e PDF continuam mostrando “Resolvido”. Fora dessa confirmação, não há reabertura.
 
 Atendimento rápido: escolha uma pessoa cadastrada ou informe somente o nome de quem pediu. Selecione a filial; unidade é opcional e só aparece quando aplicável. Descreva e inicie. Pessoas cadastradas preenchem a localização principal automaticamente, com alteração permitida pelo TI. O modo textual não cria conta nem inventa setor. Impacto BAIXO vem selecionado e pode ser alterado.
 
@@ -245,7 +247,7 @@ Decisões: componentes locais pequenos em vez de uma dependência completa de UI
 
 Não há ranking, score, horas individuais, percentual de utilização, SLA, custo, jornada ou indicação automática de sobrecarga: faltam dados confiáveis para calculá-los. O backlog, as esperas e a complexidade dão contexto para análise humana. Classificações/status são os atuais, mesmo quando o período é passado; não há reconstrução histórica desses filtros. GESTOR consulta dados gerenciais e exporta, mas o detalhe operacional permanece reservado ao TI/ADMIN e ao solicitante autorizado.
 
-Exportações usam snapshot consistente e lotes de 500, com timeout de dois minutos; intervalos grandes podem exigir uma seleção menor. A disponibilidade de métricas depende dos eventos preservados. O sistema continua sem e-mail/WhatsApp/SMS, reabertura ou chat em tempo real.
+Exportações usam snapshot consistente e lotes de 500, com timeout de dois minutos; intervalos grandes podem exigir uma seleção menor. A disponibilidade de métricas depende dos eventos preservados. O sistema continua sem e-mail/WhatsApp/SMS, reabertura (além da recusa na confirmação do solicitante) ou chat em tempo real.
 
 ## Organização e solicitantes
 

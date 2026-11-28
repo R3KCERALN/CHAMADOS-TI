@@ -1,13 +1,20 @@
 import Link from 'next/link';
 import { organizationLabels as labels } from '@/lib/organization-labels';
 import { ArrowUpRight, Inbox, ChevronRight } from 'lucide-react';
-import { formatDate, statusLabels, ticketNumber } from '@/lib/labels';
-import type { TicketStatus, Impact } from '@/generated/prisma/client';
-export function Status({ status }: { status: TicketStatus }) {
+import { formatDate, ticketNumber } from '@/lib/labels';
+import { resolvedLabel } from '@/lib/confirmation';
+import type { TicketStatus, Impact, TicketConfirmation } from '@/generated/prisma/client';
+export function Status({
+  status,
+  confirmation,
+}: {
+  status: TicketStatus;
+  confirmation?: TicketConfirmation | null;
+}) {
   return (
     <span className={`status status-${status}`}>
       <span />
-      {statusLabels[status]}
+      {resolvedLabel(status, confirmation)}
     </span>
   );
 }
@@ -17,6 +24,7 @@ type TicketSummary = {
   description: string;
   impact: Impact;
   status: TicketStatus;
+  confirmationStatus?: TicketConfirmation | null;
   createdAt: Date;
   requester: { name: string } | null;
   requesterName: string;
@@ -76,7 +84,7 @@ export function TicketList({
               <span>·</span> {formatDate(ticket.createdAt)}
             </p>
           </div>
-          <Status status={ticket.status} />
+          <Status status={ticket.status} confirmation={ticket.confirmationStatus} />
           <ChevronRight size={18} className="row-chevron" />
         </Link>
       ))}

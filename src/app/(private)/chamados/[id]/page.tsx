@@ -28,6 +28,7 @@ import { ticketAction } from '@/app/actions';
 import { ActionForm, FieldError, Submit } from '@/components/form';
 import { Pagination } from '@/components/pagination';
 import { Status } from '@/components/tickets';
+import { confirmationDaysLeft } from '@/lib/confirmation';
 import {
   formatDate,
   eventLabels,
@@ -114,6 +115,10 @@ export default async function TicketPage({
     (t) => !ticket.participants.some((p) => p.userId === t.id),
   );
   const created = search.criado;
+  // Only the requester answers the confirmation; technicians and ADMIN just see the deadline.
+  const pending = ticket.status === 'RESOLVIDO' && ticket.confirmationStatus === 'PENDENTE';
+  const awaitingMe = pending && ticket.requesterId === user.id;
+  const daysLeft = ticket.confirmationDueAt ? confirmationDaysLeft(ticket.confirmationDueAt) : 1;
   // Also for the requester: the timeline shows the team move by name.
   const teams = await db.team.findMany({
     where: { organizationId: user.organizationId },
@@ -172,12 +177,45 @@ export default async function TicketPage({
           <h1>Detalhes do atendimento</h1>
           <p>Aberto em {formatDate(ticket.createdAt)}</p>
         </div>
-        <Status status={ticket.status} />
+        <Status status={ticket.status} confirmation={ticket.confirmationStatus} />
       </div>
       {created && (
         <p className="notice success" role="status">
           Chamado registrado com sucesso. Você pode acompanhar cada etapa aqui.
         </p>
+      )}
+      {awaitingMe && (
+        <section className="notice confirmation-banner" aria-labelledby="confirmation-title">
+          <p id="confirmation-title">
+            <strong>O técnico marcou como resolvido.</strong> Confira se está funcionando. Se não
+            responder, fecha sozinho em {daysLeft} {daysLeft === 1 ? 'dia' : 'dias'}.
+          </p>
+          <div className="confirmation-actions">
+            <ActionForm action={ticketAction}>
+              <Hidden id={id} intent="confirm" />
+              <Submit>Resolveu</Submit>
+            </ActionForm>
+            <details className="action-details">
+              <summary>Continua com problema</summary>
+              <ActionForm action={ticketAction}>
+                <Hidden id={id} intent="reject" />
+                <div className="field">
+                  <label htmlFor="reject-reason">O que continua errado?</label>
+                  <textarea
+                    id="reject-reason"
+                    name="reason"
+                    rows={3}
+                    maxLength={1000}
+                    required
+                    aria-describedby="reason-error"
+                  />
+                  <FieldError name="reason" id="reason-error" />
+                </div>
+                <Submit className="button secondary">Enviar</Submit>
+              </ActionForm>
+            </details>
+          </div>
+        </section>
       )}
       <div className="detail-grid">
         <div className="detail-main">
@@ -212,6 +250,9 @@ export default async function TicketPage({
               <p className="resolved-note">
                 <CheckCircle2 size={18} />
                 Resolvido em {formatDate(ticket.resolvedAt)}
+                {pending && !awaitingMe && tech && ticket.confirmationDueAt && (
+                  <> · confirmação até {formatDate(ticket.confirmationDueAt)}</>
+                )}
               </p>
             )}
           </section>
@@ -281,7 +322,9 @@ export default async function TicketPage({
                         <label htmlFor="resolution">Como foi resolvido? (opcional)</label>
                         <textarea id="resolution" name="note" rows={3} maxLength={1000} />
                       </div>
-                      <p className="muted small">O solicitante verá o chamado como resolvido.</p>
+                      <p className="muted small">
+                        O solicitante será avisado e terá 3 dias para confirmar.
+                      </p>
                       <Submit>Confirmar resolução</Submit>
                     </ActionForm>
                   </details>
@@ -395,7 +438,11 @@ export default async function TicketPage({
               {ticket.events.map((event) => (
                 <li key={event.id}>
                   <span
-                    className={`timeline-dot ${event.type === 'RESOLVIDO' ? 'completed' : ''}`}
+                    className={`timeline-dot ${
+                      ['RESOLVIDO', 'CONFIRMADO', 'CONFIRMADO_AUTOMATICO'].includes(event.type)
+                        ? 'completed'
+                        : ''
+                    }`}
                   />
                   <div>
                     <strong>

@@ -803,6 +803,20 @@ legend {
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
+.confirmation-banner {
+  background: #eef4fb;
+  border: 1px solid #c9dcf0;
+  color: #1f4568;
+  display: grid;
+  gap: 12px;
+}
+.confirmation-banner p {
+  margin: 0;
+}
+.confirmation-actions {
+  display: grid;
+  gap: 10px;
+}
 .form-stack > .notice {
   margin: 0;
 }

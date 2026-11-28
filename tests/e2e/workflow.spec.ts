@@ -246,14 +246,14 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
     .getByLabel('Como foi resolvido? (opcional)')
     .fill('Fonte substituída e sistema validado com a solicitante.');
   await page.getByRole('button', { name: 'Confirmar resolução' }).click();
-  await expect(page.getByText('Resolvido', { exact: true })).toBeVisible();
+  await expect(page.getByText('Resolvido, aguardando confirmação', { exact: true })).toBeVisible();
   await noOverflow(page);
   await page.screenshot({ path: 'test-results/screenshots/resolved-mobile.png', fullPage: true });
   await accessible(page);
   await logout(page);
   await login(page, 'ana.financeiro', finalPassword);
   await page.goto(ticketUrl);
-  await expect(page.getByText('Resolvido', { exact: true })).toBeVisible();
+  await expect(page.getByText('Resolvido, aguardando confirmação', { exact: true })).toBeVisible();
   await expect(page.locator('.timeline')).toContainText('Atendimento iniciado');
   await expect(page.locator('.timeline')).toContainText('Técnico de apoio adicionado');
   await expect(page.locator('.timeline')).toContainText('Colocado em espera');

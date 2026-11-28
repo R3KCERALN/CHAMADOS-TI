@@ -19,3 +19,6 @@ export function resolvedLabel(
   if (status !== 'RESOLVIDO') return statusLabels[status];
   return confirmationStatus ? resolvedLabels[confirmationStatus] : statusLabels.RESOLVIDO;
 }
+// Days shown to the requester: rounded up, never below 1.
+export const confirmationDaysLeft = (dueAt: Date, now: Date = new Date()) =>
+  Math.max(1, Math.ceil((dueAt.getTime() - now.getTime()) / (24 * 60 * 60 * 1000)));

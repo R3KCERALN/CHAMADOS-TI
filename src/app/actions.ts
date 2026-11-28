@@ -230,6 +230,12 @@ export async function ticketAction(_: FormState, form: FormData): Promise<FormSt
       case 'comment':
         await service.addComment(user.id, id, value(form, 'content'));
         break;
+      case 'confirm':
+        await service.confirmResolution(user.id, id);
+        break;
+      case 'reject':
+        await service.rejectResolution(user.id, id, value(form, 'reason'));
+        break;
       case 'team-move':
         await service.moveTicketTeam(user.id, id, value(form, 'teamId'));
         moved = true;
