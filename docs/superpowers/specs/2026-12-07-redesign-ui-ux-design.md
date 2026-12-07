@@ -122,7 +122,7 @@ No celular a barra fica fixa na parte de baixo da tela quando há ação; no des
 | Equipe de atendimento: responsável e apoio atuais, somente leitura | Detalhes (e no resumo do desktop) |
 
 - Os formulários de localização e classificação ficam recolhidos por padrão na aba Detalhes, mostrando o valor atual.
-- FUNCIONARIO vê só Atendimento e Histórico, e continua sem os blocos que hoje já não vê.
+- FUNCIONARIO vê só Atendimento e Histórico, e continua sem os blocos que hoje já não vê. Como hoje ele já vê o contexto do chamado e o responsável, esses dois aparecem para ele como um bloco somente leitura no fim de Atendimento (para não perder informação), e o cabeçalho mostra o responsável para todos.
 - A faixa de confirmação do solicitante fica **acima das abas**, para todos, com Resolveu e "Continua com problema" na própria faixa. O solicitante não usa a barra de ação fixa.
 - Cada aba mostra a contagem quando faz sentido (comentários, eventos). Os links de paginação preservam `aba`.
 - As ações de chamado não redirecionam (só "mover de equipe" sai da tela), então o endereço, e com ele a aba, permanece depois de uma ação. Nenhum campo novo nos formulários.
