@@ -3,15 +3,7 @@
 import Link from 'next/link';
 import { useStockCount } from './stock/count-provider';
 import { usePathname } from 'next/navigation';
-import {
-  ArrowUpRight,
-  ChartNoAxesCombined,
-  LayoutGrid,
-  ListTodo,
-  Plus,
-  Settings2,
-  Boxes,
-} from 'lucide-react';
+import { ChartNoAxesCombined, LayoutGrid, ListTodo, Plus, Settings2, Boxes } from 'lucide-react';
 import type { Role } from '@/generated/prisma/client';
 import { organizationLabels as labels } from '@/lib/organization-labels';
 
@@ -48,7 +40,7 @@ export function AppNavigation({ role, lowStock = 0 }: { role: Role; lowStock?: n
               className={active ? 'active' : undefined}
               aria-current={active ? 'page' : undefined}
             >
-              <Icon size={19} aria-hidden="true" />
+              <Icon size={20} aria-hidden="true" />
               {item.label}
               {item.href === '/estoque' && stockCount > 0 && (
                 <span className="nav-badge" aria-label={`${stockCount} materiais acabando`}>
@@ -65,8 +57,7 @@ export function AppNavigation({ role, lowStock = 0 }: { role: Role; lowStock?: n
           className={`quick-sidebar${pathname === '/atendimento-rapido' ? ' active' : ''}`}
           aria-current={pathname === '/atendimento-rapido' ? 'page' : undefined}
         >
-          <Plus size={19} aria-hidden="true" /> Atendimento rápido{' '}
-          <ArrowUpRight size={16} aria-hidden="true" />
+          <Plus size={20} aria-hidden="true" /> <span>Atendimento rápido</span>
         </Link>
       )}
     </>
@@ -102,7 +93,14 @@ function navigationItems(role: Role): Item[] {
         ]
       : []),
     ...(['GESTOR', 'ADMIN'].includes(role)
-      ? [{ href: '/gestor', label: 'Indicadores', icon: ChartNoAxesCombined }]
+      ? [
+          {
+            href: '/gestor',
+            label: 'Indicadores',
+            mobileLabel: 'Indic.',
+            icon: ChartNoAxesCombined,
+          },
+        ]
       : []),
   ];
 }
@@ -123,14 +121,17 @@ export function MobileNavigation({ role, lowStock = 0 }: { role: Role; lowStock?
     <nav className="mobile-nav" aria-label="Navegação principal">
       {mobileItems.slice(0, 6).map((item) => {
         const active = current(pathname, item);
+        const Icon = item.icon;
         return (
           <Link
             href={item.href}
             key={item.href}
             className={`${item.quick ? 'quick' : ''}${active ? ' active' : ''}`}
             aria-current={active ? 'page' : undefined}
+            aria-label={item.mobileLabel ? item.label : undefined}
           >
-            {item.mobileLabel || item.label}
+            <Icon size={item.quick ? 28 : 22} aria-hidden="true" />
+            <span>{item.mobileLabel || item.label}</span>
             {item.href === '/estoque' && stockCount > 0 && (
               <span className="nav-badge" aria-label={`${stockCount} materiais acabando`}>
                 {stockCount}

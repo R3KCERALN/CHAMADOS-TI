@@ -83,7 +83,7 @@ export default async function UsersPage({
                   <td>
                     <strong>{person.name}</strong>
                     {person.stockKeeper && (
-                      <span className="status status-AGUARDANDO">Estoque</span>
+                      <span className="status status-stock">Estoque</span>
                     )}
                     <small>@{person.username}</small>
                   </td>
@@ -92,7 +92,7 @@ export default async function UsersPage({
                   <td>{person.team?.name ?? '—'}</td>
                   <td>
                     <span
-                      className={`status ${person.active ? 'status-RESOLVIDO' : 'status-inactive'}`}
+                      className={`status ${person.active ? 'status-active' : 'status-inactive'}`}
                     >
                       {person.active ? 'Ativo' : 'Inativo'}
                     </span>

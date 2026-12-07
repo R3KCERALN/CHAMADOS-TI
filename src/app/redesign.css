@@ -34,7 +34,7 @@
   --button-large-height: 52px;
 }
 
-/* Keep shared controls at the same size in their existing contexts. */
+/* .button is at least 48px / 15px everywhere, including search, hero and push controls. */
 .button,
 .hero .button,
 .search-form .button,
@@ -146,6 +146,150 @@ td small,
   color: var(--status-confirmacao-text);
 }
 
+/* User badges describe access and stock duties, independently of ticket status. */
+.status-active {
+  background: var(--status-em-atendimento-bg);
+  color: var(--status-em-atendimento-text);
+}
+
+.status-stock {
+  background: var(--status-novo-bg);
+  color: var(--status-novo-text);
+}
+
+/* Navigation */
+.sidebar {
+  background: var(--green-dark);
+  color: var(--white);
+  border-right-color: var(--green-dark);
+}
+
+.brand-sub,
+.mobile-brand .brand-sub {
+  font-size: var(--text-xs);
+  letter-spacing: 1px;
+}
+
+.sidebar .brand-icon {
+  background: var(--white);
+  color: var(--green-dark);
+  flex-shrink: 0;
+}
+
+.sidebar .brand-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.sidebar nav {
+  margin-top: 24px;
+}
+
+.sidebar nav a,
+.quick-sidebar {
+  min-height: 48px;
+  font-size: var(--text-sm);
+  border-radius: 24px;
+}
+
+.sidebar nav a {
+  color: var(--white);
+  gap: 10px;
+}
+
+.sidebar nav svg,
+.quick-sidebar svg {
+  flex-shrink: 0;
+}
+
+.sidebar nav a:hover {
+  color: var(--white);
+  background: var(--green);
+}
+
+.sidebar nav a.active,
+.sidebar nav a.active:hover,
+.quick-sidebar,
+.quick-sidebar.active {
+  color: var(--green-dark);
+  background: var(--white);
+  box-shadow: none;
+}
+
+.quick-sidebar {
+  padding: 10px 8px;
+  gap: 6px;
+  white-space: normal;
+  border-color: var(--white);
+}
+
+.quick-sidebar:hover {
+  text-decoration: underline;
+}
+
+.sidebar a:focus-visible {
+  outline: 3px solid var(--white);
+  outline-offset: 3px;
+}
+
+.sidebar .nav-badge {
+  background: var(--white);
+  color: var(--green-dark);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.sidebar a.active .nav-badge {
+  background: var(--green-dark);
+  color: var(--white);
+}
+
+/* Home: semantic accents stay on the number and icon, on a white card. */
+.operational-stats .stat-card {
+  --stat-accent: var(--muted);
+  min-width: 0;
+}
+
+.stat-card[data-tone='NOVO'] {
+  --stat-accent: var(--status-novo-text);
+}
+
+.stat-card[data-tone='EM_ATENDIMENTO'] {
+  --stat-accent: var(--status-em-atendimento-text);
+}
+
+.stat-card[data-tone='AGUARDANDO'] {
+  --stat-accent: var(--status-aguardando-text);
+}
+
+.stat-card[data-tone='RESOLVIDO'] {
+  --stat-accent: var(--status-resolvido-text);
+}
+
+.operational-stats .stat-card > strong,
+.operational-stats .stat-icon {
+  color: var(--stat-accent);
+}
+
+.operational-stats .stat-icon {
+  display: flex;
+  background: transparent;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+}
+
+.operational-stats .stat-top,
+.operational-stats .stat-bottom {
+  color: var(--muted);
+}
+
+/* The legacy input has an !important 40px minimum; match the 48px search button. */
+.search-form input {
+  min-height: var(--button-height) !important;
+}
+
 /* Fila */
 .ticket-row,
 .ticket-row + .ticket-row {
@@ -222,8 +366,78 @@ td small,
 }
 
 @media (max-width: 700px) {
+  .mobile-nav {
+    align-items: stretch;
+  }
+
   .mobile-nav a {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 76px;
+    color: var(--muted);
+    hyphens: auto;
     overflow-wrap: anywhere;
+  }
+
+  .mobile-nav a.active {
+    color: var(--green-dark);
+    border-bottom-color: var(--green-dark);
+    font-weight: 700;
+  }
+
+  .mobile-nav a.quick {
+    flex-grow: 1.2;
+    color: var(--green-dark);
+    background: var(--status-em-atendimento-bg);
+    border-radius: 16px 16px 0 0;
+  }
+
+  .mobile-nav a.quick span {
+    white-space: nowrap;
+  }
+
+  .mobile-nav .nav-badge {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    color: var(--white);
+    background: var(--green-dark);
+  }
+
+  .mobile-brand,
+  .topbar .icon-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .mobile-brand {
+    display: flex;
+    align-items: center;
+  }
+
+  .operational-stats .stat-card {
+    padding: 12px;
+  }
+
+  .operational-stats .stat-top {
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+
+  .push-control {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .push-control .button,
+  .push-control p {
+    grid-column: 2;
+    justify-self: start;
   }
 
   .section-heading .text-link,

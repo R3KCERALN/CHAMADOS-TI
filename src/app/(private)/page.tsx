@@ -10,6 +10,16 @@ import { APP_TIMEZONE } from '@/lib/config';
 import { resolvePeriod } from '@/lib/period';
 import { listTickets } from '@/lib/services';
 import { TicketList } from '@/components/tickets';
+
+const homeCardTones = {
+  new: 'NOVO',
+  inProgress: 'EM_ATENDIMENTO',
+  waiting: 'AGUARDANDO',
+  resolved: 'RESOLVIDO',
+  // Support counts several open statuses, so it keeps a neutral accent.
+  support: 'NEUTRO',
+} as const;
+
 export default async function HomePage() {
   const user = await requireUser();
   if (user.role === 'GESTOR') redirect('/gestor');
@@ -62,7 +72,7 @@ export default async function HomePage() {
           href: '/chamados?filtro=novos',
           icon: Inbox,
           text: 'Prontos para começar',
-          color: 'blue',
+          tone: homeCardTones.new,
         },
         {
           label: 'Meus em atendimento',
@@ -70,7 +80,7 @@ export default async function HomePage() {
           href: '/chamados?filtro=atendimento',
           icon: Headphones,
           text: 'Responsável principal',
-          color: 'green',
+          tone: homeCardTones.inProgress,
         },
         {
           label: 'Meus aguardando',
@@ -78,7 +88,7 @@ export default async function HomePage() {
           href: '/chamados?filtro=minha-espera',
           icon: Clock3,
           text: 'Acompanhe o próximo passo',
-          color: 'amber',
+          tone: homeCardTones.waiting,
         },
         {
           label: 'Resolvidos hoje',
@@ -86,7 +96,7 @@ export default async function HomePage() {
           href: '/chamados?filtro=resolvidos-hoje',
           icon: Headphones,
           text: 'Como responsável final',
-          color: 'green',
+          tone: homeCardTones.resolved,
         },
         {
           label: 'Estou como apoio',
@@ -94,17 +104,17 @@ export default async function HomePage() {
           href: '/chamados?filtro=apoio',
           icon: Headphones,
           text: 'Chamados ainda abertos',
-          color: 'blue',
+          tone: homeCardTones.support,
         },
       ]
     : [];
   const operationalCards = (items: typeof operationalItems) =>
     items.map((item) => (
-      <Link key={item.label} href={item.href} className="stat-card">
+      <Link key={item.label} href={item.href} className="stat-card" data-tone={item.tone}>
         <div className="stat-top">
           <span>{item.label}</span>
-          <span className={`stat-icon ${item.color}`}>
-            <item.icon size={19} />
+          <span className="stat-icon">
+            <item.icon size={20} aria-hidden="true" />
           </span>
         </div>
         <strong>{String(item.count).padStart(2, '0')}</strong>
