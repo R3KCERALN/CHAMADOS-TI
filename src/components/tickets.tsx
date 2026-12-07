@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { organizationLabels as labels } from '@/lib/organization-labels';
-import { ArrowUpRight, Inbox, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, Inbox, ChevronRight, CircleAlert, TriangleAlert } from 'lucide-react';
 import { formatDate, ticketNumber } from '@/lib/labels';
 import { resolvedLabel } from '@/lib/confirmation';
-import { statusTone } from '@/lib/ticket-tone';
+import { statusTone, urgencyOf } from '@/lib/ticket-tone';
 import type { TicketStatus, Impact, TicketConfirmation } from '@/generated/prisma/client';
 export function Status({
   status,
@@ -59,36 +59,52 @@ export function TicketList({
     );
   return (
     <div className="ticket-list">
-      {tickets.map((ticket) => (
-        <Link className="ticket-row" href={`/chamados/${ticket.id}`} key={ticket.id}>
-          <span className={`impact-bar impact-${ticket.impact}`} />
-          <div className="ticket-main">
-            <div className="ticket-eyebrow">
-              <span>{ticketNumber(ticket.number)}</span>
-              <span>{ticket.department?.name || 'Sem setor'}</span>
-              {ticket.team && <span className="team-label">Equipe {ticket.team.name}</span>}
-              {ticket.impact === 'BLOQUEADO' && (
-                <span className="blocked-label">Trabalho bloqueado</span>
+      {tickets.map((ticket) => {
+        const urgency = urgencyOf(ticket.impact, ticket.status);
+        const UrgencyIcon = urgency.level === 'BLOQUEADO' ? CircleAlert : TriangleAlert;
+        return (
+          <Link
+            className={`ticket-row${urgency.tinted ? ' ticket-row-urgent' : ''}`}
+            data-urgency={urgency.level}
+            data-tinted={urgency.tinted ? 'true' : undefined}
+            href={`/chamados/${ticket.id}`}
+            key={ticket.id}
+          >
+            <div className="ticket-row-heading">
+              {urgency.tinted && (
+                <span className="ticket-urgency">
+                  <UrgencyIcon size={16} aria-hidden="true" />
+                  <span aria-hidden="true">{urgency.label}</span>
+                  <span className="sr-only">{urgency.srLabel}</span>
+                </span>
               )}
+              {urgency.level === 'BAIXO' && <span className="sr-only">{urgency.srLabel}</span>}
+              <Status status={ticket.status} confirmation={ticket.confirmationStatus} />
             </div>
-            <div className="location-badge">
-              {ticket.company?.displayName || labels.noCompany}
-              {ticket.unit && ` · ${ticket.unit.name}`}
+            <div className="ticket-main">
+              <div className="ticket-eyebrow">
+                <span>{ticketNumber(ticket.number)}</span>
+                <span>{ticket.department?.name || 'Sem setor'}</span>
+                {ticket.team && <span className="team-label">Equipe {ticket.team.name}</span>}
+              </div>
+              <div className="location-badge">
+                {ticket.company?.displayName || labels.noCompany}
+                {ticket.unit && ` · ${ticket.unit.name}`}
+              </div>
+              <h3>{ticket.description}</h3>
+              <p>
+                {employee
+                  ? ticket.assignee
+                    ? `Com ${ticket.assignee.name}`
+                    : 'Aguardando um técnico'
+                  : ticket.requesterName}{' '}
+                <span>·</span> {formatDate(ticket.createdAt)}
+              </p>
             </div>
-            <h3>{ticket.description}</h3>
-            <p>
-              {employee
-                ? ticket.assignee
-                  ? `Com ${ticket.assignee.name}`
-                  : 'Aguardando um técnico'
-                : ticket.requesterName}{' '}
-              <span>·</span> {formatDate(ticket.createdAt)}
-            </p>
-          </div>
-          <Status status={ticket.status} confirmation={ticket.confirmationStatus} />
-          <ChevronRight size={18} className="row-chevron" />
-        </Link>
-      ))}
+            <ChevronRight size={18} className="row-chevron" aria-hidden="true" />
+          </Link>
+        );
+      })}
     </div>
   );
 }

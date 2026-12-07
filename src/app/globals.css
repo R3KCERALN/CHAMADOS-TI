@@ -1673,9 +1673,6 @@ tbody tr:hover {
     margin-left: 15px;
     font-size: 10px;
   }
-  .ticket-row > .impact-bar {
-    height: 44px;
-  }
   .ticket-eyebrow {
     flex-wrap: wrap;
     gap: 7px;
