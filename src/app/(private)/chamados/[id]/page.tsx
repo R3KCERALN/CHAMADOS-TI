@@ -210,10 +210,10 @@ export default async function TicketPage({
           <div className="confirmation-actions">
             <ActionForm action={ticketAction}>
               <Hidden id={id} intent="confirm" />
-              <Submit>Resolveu</Submit>
+              <Submit className="button primary button-large">Resolveu</Submit>
             </ActionForm>
             <details className="action-details">
-              <summary>Continua com problema</summary>
+              <summary className="button danger">Continua com problema</summary>
               <ActionForm action={ticketAction}>
                 <Hidden id={id} intent="reject" />
                 <div className="field">
@@ -282,14 +282,14 @@ export default async function TicketPage({
               {ticket.status === 'NOVO' && canClaim && (
                 <ActionForm action={ticketAction}>
                   <Hidden id={id} intent="claim" />
-                  <Submit>Assumir chamado</Submit>
+                  <Submit className="button primary button-large">Assumir chamado</Submit>
                 </ActionForm>
               )}
               {editable && ticket.status === 'AGUARDANDO' && (
                 <ActionForm action={ticketAction}>
                   <Hidden id={id} intent="status" />
                   <input type="hidden" name="status" value="EM_ATENDIMENTO" />
-                  <Submit>Retomar atendimento</Submit>
+                  <Submit className="button primary button-large">Retomar atendimento</Submit>
                 </ActionForm>
               )}
               {editable && ticket.status === 'EM_ATENDIMENTO' && (
@@ -328,7 +328,7 @@ export default async function TicketPage({
               {editable && (
                 <>
                   <details className="action-details">
-                    <summary className="resolve-summary">
+                    <summary className="resolve-summary button primary button-large">
                       <CheckCircle2 size={17} />
                       Resolver chamado
                     </summary>
@@ -376,7 +376,7 @@ export default async function TicketPage({
                           ? `O solicitante será avisado e terá ${CONFIRMATION_DAYS} dias para confirmar.`
                           : 'Este chamado será encerrado direto, sem confirmação do solicitante.'}
                       </p>
-                      <Submit>Confirmar resolução</Submit>
+                      <Submit className="button primary button-large">Confirmar resolução</Submit>
                     </ActionForm>
                   </details>
                   <details className="action-details">
@@ -477,7 +477,7 @@ export default async function TicketPage({
                   placeholder="Compartilhe uma atualização ou detalhe importante…"
                 />
               </div>
-              <Submit className="button secondary">Enviar comentário</Submit>
+              <Submit className="button secondary button-large">Enviar comentário</Submit>
             </ActionForm>
           </section>
           <section className="panel padded">

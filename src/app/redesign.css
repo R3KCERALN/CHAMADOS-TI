@@ -46,9 +46,27 @@
 }
 
 .button-large,
-.button.button-large {
+.button.button-large,
+.primary-actions > .form-stack > .button.button-large,
+.confirmation-actions .button.button-large,
+.form-end > .button.button-large {
   --button-min-height: var(--button-large-height);
   min-height: var(--button-large-height);
+}
+
+/* Native summaries keep their disclosure behavior with the shared button sizing. */
+.action-details > summary.button {
+  min-height: var(--button-min-height, var(--button-height));
+  padding: 12px 19px;
+  font-size: var(--text-button);
+}
+
+.action-details > summary.button.primary {
+  color: var(--white);
+}
+
+.action-details > summary.button.resolve-summary svg {
+  margin-right: 0;
 }
 
 .button.danger {
@@ -446,7 +464,11 @@ td small,
   }
 
   .button-large,
-  .button.button-large {
+  .button.button-large,
+  .primary-actions > .form-stack > .button.button-large,
+  .confirmation-actions .button.button-large,
+  .form-end > .button.button-large {
     width: 100%;
+    min-width: 0;
   }
 }

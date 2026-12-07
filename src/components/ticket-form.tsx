@@ -135,7 +135,9 @@ export function TicketForm({
             ? 'Você será o responsável e o atendimento começa agora.'
             : 'A equipe escolhida receberá seu chamado. Você acompanha tudo por aqui.'}
         </p>
-        <Submit>{quick ? 'Iniciar atendimento' : 'Enviar chamado'}</Submit>
+        <Submit className="button primary button-large">
+          {quick ? 'Iniciar atendimento' : 'Enviar chamado'}
+        </Submit>
       </div>
     </ActionForm>
   );
