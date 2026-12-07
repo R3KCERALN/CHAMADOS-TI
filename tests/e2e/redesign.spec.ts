@@ -63,26 +63,29 @@ test('fila distingue urgências abertas, mantém resolvido neutro e é acessíve
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     await expect(page.locator('.ticket-row')).toHaveCount(4);
-    for (const [row, urgency] of [
-      [blocked, 'BLOQUEADO'],
-      [partial, 'PARCIAL'],
+    for (const [row, urgency, srLabel] of [
+      [blocked, 'BLOQUEADO', 'Urgência bloqueada'],
+      [partial, 'PARCIAL', 'Urgência parcial'],
     ] as const) {
       await expect(row).toHaveAttribute('data-urgency', urgency);
       await expect(row).toHaveAttribute('data-tinted', 'true');
       await expect(row).toHaveClass(/ticket-row-urgent/);
       await expect(row).toHaveCSS('border-left-width', '8px');
-      await expect(row.locator('svg')).not.toHaveCount(0);
+      await expect(row.locator('.ticket-urgency svg')).toHaveCount(1);
+      await expect(row.locator('.ticket-urgency .sr-only')).toHaveText(srLabel);
     }
     await expect(blocked.getByText('Bloqueado', { exact: true })).toBeVisible();
     await expect(partial.getByText('Parcial', { exact: true })).toBeVisible();
     await expect(resolved).toHaveAttribute('data-urgency', 'BLOQUEADO');
     await expect(resolved).not.toHaveAttribute('data-tinted');
     await expect(resolved).not.toHaveClass(/ticket-row-urgent/);
+    await expect(resolved.locator('.ticket-urgency svg')).toHaveCount(0);
     await expect(resolved.getByText('Bloqueado', { exact: true })).toHaveCount(0);
     await expect(resolved).toContainText('Resolvido, aguardando confirmação');
     await expect(low).toHaveAttribute('data-urgency', 'BAIXO');
     await expect(low).not.toHaveAttribute('data-tinted');
     await expect(low).not.toHaveClass(/ticket-row-urgent/);
+    await expect(low.locator('.ticket-urgency svg')).toHaveCount(0);
     await expect(low.locator('.sr-only')).toHaveText('Urgência baixa');
     await expect(low.locator('.sr-only')).toHaveCSS('position', 'absolute');
     for (const row of [resolved, low]) {
