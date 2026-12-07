@@ -3,6 +3,7 @@ import { organizationLabels as labels } from '@/lib/organization-labels';
 import { ArrowUpRight, Inbox, ChevronRight } from 'lucide-react';
 import { formatDate, ticketNumber } from '@/lib/labels';
 import { resolvedLabel } from '@/lib/confirmation';
+import { statusTone } from '@/lib/ticket-tone';
 import type { TicketStatus, Impact, TicketConfirmation } from '@/generated/prisma/client';
 export function Status({
   status,
@@ -12,7 +13,7 @@ export function Status({
   confirmation?: TicketConfirmation | null;
 }) {
   return (
-    <span className={`status status-${status}`}>
+    <span className={`status status-${status} status-tone-${statusTone(status, confirmation)}`}>
       <span />
       {resolvedLabel(status, confirmation)}
     </span>

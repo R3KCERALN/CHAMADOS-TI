@@ -1,0 +1,163 @@
+/* Tokens */
+:root {
+  --green: #176b57;
+  --green-dark: #124f42;
+
+  --urgent-bloqueado-bg: #fdecea;
+  --urgent-bloqueado-border: #c0392b;
+  --urgent-bloqueado-text: #8a1f14;
+  --urgent-parcial-bg: #fff3e0;
+  --urgent-parcial-border: #c56a16;
+  --urgent-parcial-text: #8a4b00;
+
+  --status-novo-bg: #e8f0fe;
+  --status-novo-text: #1d4ed8;
+  --status-em-atendimento-bg: #e3f4ec;
+  --status-em-atendimento-text: #176b57;
+  --status-aguardando-bg: #f0eafe;
+  --status-aguardando-text: #6d28d9;
+  --status-resolvido-bg: #eef0f2;
+  --status-resolvido-text: #4b5563;
+  --status-confirmacao-bg: #e0f5f3;
+  --status-confirmacao-text: #0f766e;
+
+  --danger-bg: #fff;
+  --danger-hover-bg: var(--urgent-bloqueado-bg);
+  --danger-border: var(--urgent-bloqueado-border);
+  --danger-text: var(--urgent-bloqueado-text);
+
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-button: 15px;
+  --button-height: 48px;
+  --button-large-height: 52px;
+}
+
+/* Keep shared controls at the same size in their existing contexts. */
+.button,
+.hero .button,
+.search-form .button,
+.push-control .button,
+.push-control[data-state='active'] .button,
+.selected-person .button {
+  min-height: var(--button-min-height, var(--button-height));
+  font-size: var(--text-button);
+}
+
+.button-large,
+.button.button-large {
+  --button-min-height: var(--button-large-height);
+  min-height: var(--button-large-height);
+}
+
+.button.danger {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+.button.danger:hover {
+  background: var(--danger-hover-bg);
+}
+
+/* Match existing selector specificity, including the mobile overrides. */
+.eyebrow,
+.hero .eyebrow,
+.detail-aside .eyebrow,
+.login-card > .eyebrow,
+.nav-label,
+.account-name strong,
+.account-name small,
+.today,
+.stat-top,
+.operational-stats .stat-top,
+.stat-bottom,
+.operational-stats .stat-bottom,
+.section-heading p,
+.ticket-eyebrow,
+.ticket-main p,
+.status,
+.ticket-row > .status,
+.admin-shortcut small,
+.field-hint,
+.impact-option small,
+.person-option small,
+.ticket-facts span,
+.comment-header time,
+.count-pill,
+.timeline p,
+.event-detail,
+.timeline .event-detail,
+.aside-note,
+th,
+td small,
+.login-footnote,
+.login-help,
+.secure-label,
+.filter-grid label,
+.filter-actions > span,
+.report-caption,
+.active-filter-summary small,
+.metric-card p,
+.metric-card small,
+.bar-caption small,
+.bar-time,
+.chart-legend,
+.data-table summary,
+.team-table th,
+.complexity-cell span,
+.filter-count,
+.mobile-nav a,
+.nav-badge {
+  font-size: var(--text-xs);
+}
+
+.ticket-main h3 {
+  font-size: var(--text-md);
+}
+
+.status-NOVO,
+.status-tone-NOVO {
+  background: var(--status-novo-bg);
+  color: var(--status-novo-text);
+}
+
+.status-EM_ATENDIMENTO,
+.status-tone-EM_ATENDIMENTO {
+  background: var(--status-em-atendimento-bg);
+  color: var(--status-em-atendimento-text);
+}
+
+.status-AGUARDANDO,
+.status-tone-AGUARDANDO {
+  background: var(--status-aguardando-bg);
+  color: var(--status-aguardando-text);
+}
+
+.status-RESOLVIDO,
+.status-tone-RESOLVIDO {
+  background: var(--status-resolvido-bg);
+  color: var(--status-resolvido-text);
+}
+
+.status-tone-CONFIRMACAO {
+  background: var(--status-confirmacao-bg);
+  color: var(--status-confirmacao-text);
+}
+
+@media (max-width: 700px) {
+  .mobile-nav a {
+    overflow-wrap: anywhere;
+  }
+
+  .section-heading .text-link,
+  .tabs a {
+    font-size: var(--text-xs);
+  }
+
+  .button-large,
+  .button.button-large {
+    width: 100%;
+  }
+}
