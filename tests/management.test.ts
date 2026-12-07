@@ -426,7 +426,11 @@ test('fluxo real de atendimento gera tempos confiáveis até a resolução', asy
   await claimTicket(tech, ticket.id);
   await changeStatus(tech, ticket.id, { status: 'AGUARDANDO', waitingReason: 'USUARIO' });
   await changeStatus(tech, ticket.id, { status: 'EM_ATENDIMENTO' });
-  await changeStatus(tech, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(tech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   const instant = new Date();
   const result = await exportRows(manager, { periodo: 'hoje', department: departmentId }, instant);
   const row = result.find((r) => r.number === ticket.number)!;
@@ -595,7 +599,11 @@ test('chamado movido e resolvido mantém tempos confiáveis e a primeira respost
   await claimTicket(electrician, ticket.id);
   await changeStatus(electrician, ticket.id, { status: 'AGUARDANDO', waitingReason: 'USUARIO' });
   await changeStatus(electrician, ticket.id, { status: 'EM_ATENDIMENTO' });
-  await changeStatus(electrician, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(electrician, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   const instant = new Date();
   const input = { periodo: 'hoje', department, team: eletrica };
   const [row] = await exportRows(manager, input, instant);
@@ -698,7 +706,11 @@ test('chamado recusado volta ao backlog com tempos confiáveis e ativo sem a esp
   const { requester, open, row, view, at } = await reopening();
   const ticket = await open();
   await claimTicket(tech, ticket.id);
-  await changeStatus(tech, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(tech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   await rejectResolution(requester, ticket.id, 'Continua com defeito.');
   const reopened = await row(ticket.number);
   assert.equal(reopened.status, 'EM_ATENDIMENTO');
@@ -721,9 +733,17 @@ test('chamado resolvido pela segunda vez conta uma resolução, no segundo resol
   const { requester, open, row, view, at, filters } = await reopening();
   const ticket = await open();
   await claimTicket(tech, ticket.id);
-  await changeStatus(tech, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(tech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   await rejectResolution(requester, ticket.id, 'Continua com defeito.');
-  await changeStatus(tech, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(tech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   await confirmResolution(requester, ticket.id);
   const saved = await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } });
   assert.equal(saved.resolvedAt!.getTime(), await at(ticket.id, 'RESOLVIDO', 1));
@@ -769,7 +789,11 @@ test('chamado recusado que volta NOVO fica no backlog como novo e sem o respons�
   ).id;
   const ticket = await open();
   await claimTicket(gone, ticket.id);
-  await changeStatus(gone, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(gone, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   await db.user.update({ where: { id: gone }, data: { active: false } });
   await rejectResolution(requester, ticket.id, 'Continua com defeito.');
   const reopened = await row(ticket.number);
@@ -795,7 +819,11 @@ test('chamado PENDENTE de confirmação conta como resolvido e fora do backlog',
   const { open, row, view } = await reopening();
   const ticket = await open();
   await claimTicket(tech, ticket.id);
-  await changeStatus(tech, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(tech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   assert.equal(
     (await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } })).confirmationStatus,
     'PENDENTE',
@@ -812,7 +840,11 @@ test('participação principal termina na resolução: período dentro da espera
   const { requester, department, open } = await reopening();
   const ticket = await open();
   await claimTicket(tech, ticket.id);
-  await changeStatus(tech, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(tech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   await rejectResolution(requester, ticket.id, 'Continua com defeito.');
   // Resolved on day 10, rejected on day 15: the wait for the requester is the days in between.
   const day = (d: number, h: number) => new Date(Date.UTC(2026, 8, d, h));

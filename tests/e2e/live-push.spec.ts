@@ -112,7 +112,11 @@ test('fila, contadores e detalhes atualizam sem reload, preservando filtros e ra
   await expect(page.locator('.timeline').getByText('Responsável transferido')).toBeVisible({
     timeout: 15000,
   });
-  await service.changeStatus(tech2, ticket.id, { status: 'RESOLVIDO' });
+  await service.changeStatus(tech2, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   await expect(page.locator('.status-RESOLVIDO')).toBeVisible({ timeout: 15000 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,

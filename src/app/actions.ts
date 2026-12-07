@@ -216,6 +216,7 @@ export async function ticketAction(_: FormState, form: FormData): Promise<FormSt
           status: value(form, 'status'),
           waitingReason: value(form, 'waitingReason') || undefined,
           note: value(form, 'note'),
+          complexity: value(form, 'complexity') || undefined,
         });
         break;
       case 'support-add':

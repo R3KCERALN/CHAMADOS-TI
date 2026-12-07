@@ -83,7 +83,11 @@ const resolved = async (requester = employee) => {
     teamId: await teamId(organizationId, 'TI'),
   });
   await claimTicket(tech, ticket.id);
-  await changeStatus(tech, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(tech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   return ticket.id;
 };
 const read = (id: string) => db.ticket.findUniqueOrThrow({ where: { id } });
@@ -237,7 +241,11 @@ test('the reminder pushes to the requester and the rejection to the assignee or 
     teamId: await teamId(organizationId, 'TI'),
   });
   await claimTicket(gone, c.id);
-  await changeStatus(gone, c.id, { status: 'RESOLVIDO' });
+  await changeStatus(gone, c.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   await db.user.update({ where: { id: gone }, data: { active: false } });
   await rejectResolution(employee, c.id, 'Continua com problema.');
   const [toTeam] = await events(c.id, 'REABERTO');

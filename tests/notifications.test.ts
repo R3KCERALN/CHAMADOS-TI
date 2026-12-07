@@ -210,7 +210,11 @@ test('atendimento rápido registrado ou textual não alerta toda a equipe nem cr
     assert.deepEqual(await recipients(ticket.id, 'CRIADO'), []);
     if (textual) {
       await service.addComment(tech, ticket.id, 'Atendimento concluído');
-      await service.changeStatus(tech, ticket.id, { status: 'RESOLVIDO' });
+      await service.changeStatus(tech, ticket.id, {
+        status: 'RESOLVIDO',
+        note: 'Serviço concluído no teste.',
+        complexity: 'BAIXA',
+      });
       assert.deepEqual(await recipients(ticket.id, 'COMENTARIO'), []);
       assert.deepEqual(await recipients(ticket.id, 'RESOLVIDO'), []);
       assert.equal(await db.user.count(), count);
@@ -230,7 +234,11 @@ test('transferência, apoio, comentários e resolução usam destinatários corr
   await service.addComment(support, ticket.id, 'Vamos verificar');
   const comments = await recipients(ticket.id, 'COMENTARIO');
   assert.ok(comments.includes(employee));
-  await service.changeStatus(support, ticket.id, { status: 'RESOLVIDO' });
+  await service.changeStatus(support, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   assert.deepEqual(await recipients(ticket.id, 'RESOLVIDO'), [employee]);
 });
 test('enfileiramento é idempotente por evento e dispositivo', async () => {
@@ -301,7 +309,11 @@ test('revisão operacional muda em todos os eventos, somente no escopo permitido
   await changed();
   await service.changeStatus(support, ticket.id, { status: 'EM_ATENDIMENTO' });
   await changed();
-  await service.changeStatus(support, ticket.id, { status: 'RESOLVIDO' });
+  await service.changeStatus(support, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   await changed();
   assert.notEqual(await operationalRevision(employee), own);
   assert.equal(await operationalRevision(other), unrelated);

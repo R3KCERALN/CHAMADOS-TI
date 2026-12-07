@@ -408,7 +408,11 @@ test('setTicketVehicle rejects resolved tickets and tickets of other teams', asy
   const b = await newVehicle('R2');
   const ticket = await fleetTicketWith(a.id);
   await claimTicket(fleetTech, ticket.id);
-  await changeStatus(fleetTech, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(fleetTech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   await assert.rejects(
     setTicketVehicle(fleetTech, ticket.id, b.id),
     failure('Chamado resolvido não pode mudar de veículo.', 409),
@@ -430,7 +434,11 @@ test('a ticket moved into Frota has no vehicle: it can be claimed and put on hol
   await changeStatus(fleetTech, ticket.id, { status: 'AGUARDANDO', waitingReason: 'PECA' });
   await changeStatus(fleetTech, ticket.id, { status: 'EM_ATENDIMENTO' });
   await assert.rejects(
-    changeStatus(fleetTech, ticket.id, { status: 'RESOLVIDO' }),
+    changeStatus(fleetTech, ticket.id, {
+      status: 'RESOLVIDO',
+      note: 'Serviço concluído no teste.',
+      complexity: 'BAIXA',
+    }),
     failure('Informe o veículo antes de resolver.', 409),
   );
   assert.equal(
@@ -438,7 +446,11 @@ test('a ticket moved into Frota has no vehicle: it can be claimed and put on hol
     'EM_ATENDIMENTO',
   );
   await setTicketVehicle(fleetTech, ticket.id, v.id);
-  await changeStatus(fleetTech, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(fleetTech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   assert.equal(
     (await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } })).status,
     'RESOLVIDO',
@@ -465,7 +477,11 @@ test('a vehicle deactivated after linking does not block resolving and is still 
     description: 'Veículo D1',
     active: false,
   });
-  await changeStatus(fleetTech, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(fleetTech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   assert.equal(
     (await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } })).status,
     'RESOLVIDO',

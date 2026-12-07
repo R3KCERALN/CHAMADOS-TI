@@ -576,6 +576,11 @@ export async function changeStatus(actorId: string, ticketId: string, input: unk
       });
       if (team?.key === 'FROTA') throw new AppError('Informe o veículo antes de resolver.', 409);
     }
+    // Resolving needs the technician's complexity (kept from the ticket when already classified)
+    // and the resolution report, which the schema already required.
+    const complexity = data.status === 'RESOLVIDO' ? data.complexity || ticket.complexity : null;
+    if (data.status === 'RESOLVIDO' && !complexity)
+      throw new AppError('Classifique a complexidade antes de resolver.');
     const occurredAt = new Date();
     // Only an active FUNCIONARIO requester, other than the resolver, is asked to confirm. The
     // requester comes from the locked ticket, never from the client.
@@ -599,12 +604,24 @@ export async function changeStatus(actorId: string, ticketId: string, input: unk
         waitingReason: data.status === 'AGUARDANDO' ? data.waitingReason : null,
         waitingNote: data.status === 'AGUARDANDO' ? data.note || null : null,
         resolvedAt: data.status === 'RESOLVIDO' ? occurredAt : null,
+        ...(complexity && { complexity }),
         ...(pending && {
           confirmationStatus: 'PENDENTE',
           confirmationDueAt: confirmationDueAt(occurredAt),
         }),
       },
     });
+    if (complexity && complexity !== ticket.complexity)
+      await recordTicketEvent(tx, {
+        data: {
+          ticketId,
+          actorId,
+          type: 'COMPLEXIDADE_ALTERADA',
+          createdAt: occurredAt,
+          previousComplexity: ticket.complexity,
+          nextComplexity: complexity,
+        },
+      });
     await recordTicketEvent(tx, {
       data: {
         ticketId,

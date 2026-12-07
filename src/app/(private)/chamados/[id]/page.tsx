@@ -29,6 +29,7 @@ import { ActionForm, FieldError, Submit } from '@/components/form';
 import { Pagination } from '@/components/pagination';
 import { Status } from '@/components/tickets';
 import { confirmationDaysLeft } from '@/lib/confirmation';
+import { RESOLUTION_NOTE_MIN } from '@/lib/validation';
 import {
   formatDate,
   eventLabels,
@@ -319,8 +320,40 @@ export default async function TicketPage({
                       <Hidden id={id} intent="status" />
                       <input type="hidden" name="status" value="RESOLVIDO" />
                       <div className="field">
-                        <label htmlFor="resolution">Como foi resolvido? (opcional)</label>
-                        <textarea id="resolution" name="note" rows={3} maxLength={1000} />
+                        <label htmlFor="resolution-complexity">Complexidade operacional</label>
+                        <select
+                          id="resolution-complexity"
+                          name="complexity"
+                          required
+                          defaultValue={ticket.complexity || ''}
+                          aria-describedby="resolution-complexity-error"
+                        >
+                          <option value="" disabled>
+                            Selecione a complexidade
+                          </option>
+                          {Object.entries(complexityLabels).map(([key, label]) => (
+                            <option key={key} value={key}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                        <FieldError name="complexity" id="resolution-complexity-error" />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="resolution">Relatório da resolução</label>
+                        <textarea
+                          id="resolution"
+                          name="note"
+                          rows={3}
+                          required
+                          minLength={RESOLUTION_NOTE_MIN}
+                          maxLength={1000}
+                          aria-describedby="resolution-error"
+                        />
+                        <FieldError name="note" id="resolution-error" />
+                        <p className="muted small">
+                          Conte o que foi feito, com pelo menos {RESOLUTION_NOTE_MIN} caracteres.
+                        </p>
                       </div>
                       <p className="muted small">
                         O solicitante será avisado e terá 3 dias para confirmar.

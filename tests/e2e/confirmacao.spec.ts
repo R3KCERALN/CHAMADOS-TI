@@ -57,7 +57,11 @@ test.beforeAll(async () => {
   ticketId = ticket.id;
   ticketUrl = `/chamados/${ticket.id}`;
   await claimTicket(f.tech, ticket.id);
-  await changeStatus(f.tech, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(f.tech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
 });
 test.afterAll(() => db.$disconnect());
 
@@ -105,7 +109,11 @@ test('confirmação dupla: o solicitante recusa, o técnico resolve de novo e o 
   await logout(page);
 
   // O técnico resolve de novo; o solicitante confirma.
-  await changeStatus(f.tech, ticketId, { status: 'RESOLVIDO' });
+  await changeStatus(f.tech, ticketId, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   await login(page, f.employee);
   await page.goto(ticketUrl);
   await expect(banner).toBeVisible();

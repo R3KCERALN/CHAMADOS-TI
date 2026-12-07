@@ -128,7 +128,11 @@ test('rodada fecha chamado vencido e informa os contadores da confirmação', as
     teamId: f.ti,
   });
   await claimTicket(f.tech, ticket.id);
-  await changeStatus(f.tech, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(f.tech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   assert.equal(
     (await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } })).confirmationStatus,
     'PENDENTE',

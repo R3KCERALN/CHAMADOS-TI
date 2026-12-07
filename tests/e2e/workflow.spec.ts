@@ -242,8 +242,9 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await page.getByRole('button', { name: 'Retomar atendimento' }).click();
   await expect(page.getByText('Em atendimento', { exact: true })).toBeVisible();
   await page.getByText('Resolver chamado', { exact: true }).click();
+  await page.locator('#resolution-complexity').selectOption('MEDIA');
   await page
-    .getByLabel('Como foi resolvido? (opcional)')
+    .getByLabel('Relatório da resolução')
     .fill('Fonte substituída e sistema validado com a solicitante.');
   await page.getByRole('button', { name: 'Confirmar resolução' }).click();
   await expect(page.getByText('Resolvido, aguardando confirmação', { exact: true })).toBeVisible();

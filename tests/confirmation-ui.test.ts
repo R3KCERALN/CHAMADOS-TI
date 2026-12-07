@@ -79,7 +79,11 @@ const pending = async () => {
     teamId: await teamId(organizationId, 'TI'),
   });
   await claimTicket(tech, ticket.id);
-  await changeStatus(tech, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(tech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   return ticket.id;
 };
 const send = (as: string, fields: Record<string, string>, origin = 'http://localhost:3100') => {

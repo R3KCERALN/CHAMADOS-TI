@@ -76,7 +76,11 @@ const portal = async (requester = employee, team: 'TI' | 'FROTA' = 'TI', extra =
 const resolved = async (requester = employee, resolver = tech) => {
   const ticket = await portal(requester);
   await claimTicket(resolver, ticket.id);
-  await changeStatus(resolver, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(resolver, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   return ticket.id;
 };
 const read = (id: string) => db.ticket.findUniqueOrThrow({ where: { id } });
@@ -105,13 +109,21 @@ test('resolving without a confirmable requester leaves confirmationStatus null',
   const a = await portal(gone);
   await claimTicket(tech, a.id);
   await db.user.update({ where: { id: gone }, data: { active: false } });
-  await changeStatus(tech, a.id, { status: 'RESOLVIDO' });
+  await changeStatus(tech, a.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   assert.equal((await read(a.id)).confirmationStatus, null);
   // Requester is a TI user who resolves his own ticket.
   const selfTech = await makeUser('TI');
   const b = await portal(selfTech);
   await claimTicket(selfTech, b.id);
-  await changeStatus(selfTech, b.id, { status: 'RESOLVIDO' });
+  await changeStatus(selfTech, b.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   assert.equal((await read(b.id)).confirmationStatus, null);
   // Quick service with a name only.
   const c = await createTicket(tech, {
@@ -121,7 +133,11 @@ test('resolving without a confirmable requester leaves confirmationStatus null',
     companyId,
     requesterName: 'Fulano',
   });
-  await changeStatus(tech, c.id, { status: 'RESOLVIDO' });
+  await changeStatus(tech, c.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   assert.equal((await read(c.id)).confirmationStatus, null);
   assert.equal((await read(c.id)).status, 'RESOLVIDO');
 });
@@ -216,7 +232,11 @@ test('rejecting returns the ticket to NOVO when the assignee is inactive or left
   const gone = await makeUser('TI');
   const a = await portal();
   await claimTicket(gone, a.id);
-  await changeStatus(gone, a.id, { status: 'RESOLVIDO' });
+  await changeStatus(gone, a.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   await db.user.update({ where: { id: gone }, data: { active: false } });
   await rejectResolution(employee, a.id, 'Continua com problema.');
   const ta = await read(a.id);
@@ -231,7 +251,11 @@ test('rejecting returns the ticket to NOVO when the assignee is inactive or left
   const moved = await makeUser('TI');
   const b = await portal();
   await claimTicket(moved, b.id);
-  await changeStatus(moved, b.id, { status: 'RESOLVIDO' });
+  await changeStatus(moved, b.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   await db.user.update({
     where: { id: moved },
     data: { teamId: await teamId(organizationId, 'ELETRICA') },
@@ -245,7 +269,11 @@ test('rejecting returns the ticket to NOVO when the assignee is inactive or left
 test('rejecting keeps an ADMIN assignee', async () => {
   const ticket = await portal();
   await claimTicket(admin, ticket.id);
-  await changeStatus(admin, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(admin, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   assert.equal((await read(ticket.id)).confirmationStatus, 'PENDENTE');
   await rejectResolution(employee, ticket.id, 'Continua com problema.');
   const t = await read(ticket.id);
@@ -256,7 +284,11 @@ test('resolving again after a rejection starts a new PENDENTE with a fresh deadl
   const id = await resolved();
   const first = await read(id);
   await rejectResolution(employee, id, 'Continua com problema.');
-  await changeStatus(tech, id, { status: 'RESOLVIDO' });
+  await changeStatus(tech, id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   const t = await read(id);
   assert.equal(t.confirmationStatus, 'PENDENTE');
   assert.equal(t.confirmationDueAt!.getTime(), t.resolvedAt!.getTime() + HOURS_72);
@@ -274,7 +306,11 @@ test('a rejected Frota ticket accepts setTicketVehicle again', async () => {
   );
   const ticket = await portal(employee, 'FROTA', { vehicleId: a.id });
   await claimTicket(fleetTech, ticket.id);
-  await changeStatus(fleetTech, ticket.id, { status: 'RESOLVIDO' });
+  await changeStatus(fleetTech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   await assert.rejects(setTicketVehicle(fleetTech, ticket.id, b.id), failure(409));
   await rejectResolution(employee, ticket.id, 'Veículo errado.');
   await setTicketVehicle(fleetTech, ticket.id, b.id);
