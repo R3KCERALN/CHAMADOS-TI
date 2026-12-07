@@ -76,7 +76,7 @@ Valem as do `AGENTS.md`. As que este projeto toca:
 └───────────────────────────────────────┘
 ```
 
-- O card inteiro ganha o fundo e a borda esquerda grossa da urgência (BLOQUEADO e PARCIAL, 8 px). BAIXO tem fundo neutro e borda fina.
+- O card inteiro ganha o fundo e a borda esquerda grossa da urgência (BLOQUEADO e PARCIAL, 8 px), **só enquanto o chamado está aberto** (NOVO, EM_ATENDIMENTO, AGUARDANDO). Chamado RESOLVIDO (inclusive aguardando confirmação) fica neutro, para a fila não gritar por trabalho encerrado. BAIXO tem fundo neutro e borda fina.
 - Selo de urgência com ícone e texto ("Bloqueado", "Parcial") nos dois níveis altos; para BAIXO, texto só para leitor de tela ("Urgência baixa").
 - Selo de status colorido, com o rótulo atual (`resolvedLabel`).
 - Tamanhos mínimos: eyebrow 12 px, linha de apoio 12–13 px, título 16 px, selo 12 px. O card continua um único link.
@@ -107,17 +107,26 @@ Valem as do `AGENTS.md`. As que este projeto toca:
 - solicitante com confirmação pendente: a faixa atual, com Resolveu em destaque;
 - sem ação: não aparece.
 
-No celular a barra fica fixa na parte de baixo da tela quando há ação.
+No celular a barra fica fixa na parte de baixo da tela quando há ação; no desktop o botão fica inline, logo abaixo do cabeçalho, sem fixar. Assumir e Retomar são envios de um clique, direto na barra. **Resolver** não envia: o botão é um link para o formulário de resolução, que aparece **uma só vez**, aberto e em destaque dentro da aba Atendimento (complexidade, relatório e `FieldError`, como hoje). Os erros aparecem ali mesmo, depois de um envio que falhou.
 
-**Abas** (`?aba=atendimento|historico|detalhes`, padrão `atendimento`, valor desconhecido cai no padrão; troca de aba é um link, sem JavaScript novo):
+**Abas** (`?aba=atendimento|historico|detalhes`, padrão `atendimento`, valor desconhecido cai no padrão; troca de aba é um link, sem JavaScript novo). Regra de divisão: **ações de fluxo ficam em Atendimento; formulários de dados ficam em Detalhes.**
 
-- **Atendimento:** descrição e impacto, aviso de espera e de resolução, comentários e envio de comentário, ações secundárias.
-- **Histórico:** a linha do tempo (paginada por `eventos`).
-- **Detalhes:** contexto (filial, solicitante, equipe, setor), localização, classificação (categoria e complexidade), veículo (Frota), equipe de atendimento e apoio, materiais usados. FUNCIONARIO não vê esta aba nem os blocos que hoje já não vê.
+| Bloco / formulário | Aba |
+|---|---|
+| Descrição, impacto, aviso de espera e de resolução | Atendimento |
+| Ação do momento (Assumir, Retomar, Resolver), "Colocar em aguardando" | Atendimento |
+| "Mais ações": transferir responsável, mover de equipe, adicionar e remover apoio | Atendimento (recolhido) |
+| Comentários e envio de comentário (paginado por `comentarios`) | Atendimento |
+| Linha do tempo (paginada por `eventos`) | Histórico |
+| Contexto (filial, solicitante, equipe, setor), localização, classificação, veículo (Frota), materiais usados | Detalhes |
+| Equipe de atendimento: responsável e apoio atuais, somente leitura | Detalhes (e no resumo do desktop) |
+
+- Os formulários de localização e classificação ficam recolhidos por padrão na aba Detalhes, mostrando o valor atual.
+- FUNCIONARIO vê só Atendimento e Histórico, e continua sem os blocos que hoje já não vê.
+- A faixa de confirmação do solicitante fica **acima das abas**, para todos, com Resolveu e "Continua com problema" na própria faixa. O solicitante não usa a barra de ação fixa.
 - Cada aba mostra a contagem quando faz sentido (comentários, eventos). Os links de paginação preservam `aba`.
-- No desktop, uma coluna estreita à direita mostra só o resumo somente leitura (responsável principal, apoio, filial, solicitante, equipe). Todos os formulários editáveis ficam na aba Detalhes.
-
-**Ações secundárias.** "Colocar em aguardando" continua visível como botão secundário. Transferir responsável, mover de equipe e apoio (adicionar e remover) ficam em "Mais ações", um bloco recolhido. Os formulários de localização e classificação ficam recolhidos por padrão na aba Detalhes e mostram o valor atual.
+- As ações de chamado não redirecionam (só "mover de equipe" sai da tela), então o endereço, e com ele a aba, permanece depois de uma ação. Nenhum campo novo nos formulários.
+- No desktop, uma coluna estreita à direita mostra só o resumo somente leitura (responsável principal, apoio, filial, solicitante, equipe).
 
 **Preservado como está:** regras do formulário de resolver (complexidade e relatório obrigatórios), faixa de confirmação do solicitante, mensagens de erro e `FieldError`, `LiveUpdates`.
 
@@ -152,3 +161,9 @@ Sem migration, sem dados, sem variável nova. Deploy normal. O service worker n�
 - Aba escolhida pelo endereço (`?aba=`), sem JavaScript novo.
 - Menu lateral escuro.
 - Fase 3 com spec e plano próprios.
+- Divisão das abas: ações de fluxo em Atendimento, formulários de dados em Detalhes (tabela acima).
+- Resolver é um link para o formulário, que existe uma só vez na aba Atendimento.
+- Faixa de confirmação acima das abas; solicitante sem barra fixa.
+- Barra fixa só no celular; no desktop o botão fica inline.
+- Cor de urgência só em chamado aberto.
+- Um só plano, com as fases 1 e 2 como grupos de tarefas; a execução para no fim da fase 1 para o dono do pedido ver as capturas antes da fase 2.
