@@ -14,7 +14,7 @@ import {
   passwordSchema,
   rejectionSchema,
 } from './validation';
-import { confirmationDueAt } from './confirmation';
+import { confirmationDueAt, needsRequesterConfirmation } from './confirmation';
 import type { Prisma, Role, Ticket } from '@/generated/prisma/client';
 type Tx = Prisma.TransactionClient;
 const techRoles: Role[] = ['TI', 'ADMIN'];
@@ -349,7 +349,7 @@ export async function getTicket(
   const ticket = await db.ticket.findUnique({
     where: { id: ticketId, organizationId: user.organizationId },
     include: {
-      requester: { select: { id: true, name: true } },
+      requester: { select: { id: true, name: true, active: true, role: true } },
       openedByUser: { select: { id: true, name: true } },
       company: true,
       unit: true,
@@ -587,16 +587,16 @@ export async function changeStatus(actorId: string, ticketId: string, input: unk
     const requester =
       data.status === 'RESOLVIDO' && ticket.requesterId
         ? await tx.user.findFirst({
-            where: {
-              id: ticket.requesterId,
-              organizationId: user.organizationId,
-              active: true,
-              role: 'FUNCIONARIO',
-            },
-            select: { id: true },
+            where: { id: ticket.requesterId, organizationId: user.organizationId },
+            select: { active: true, role: true },
           })
         : null;
-    const pending = !!requester && requester.id !== actorId;
+    const pending = needsRequesterConfirmation({
+      requesterId: ticket.requesterId,
+      requesterActive: requester?.active,
+      requesterRole: requester?.role,
+      actorId,
+    });
     await tx.ticket.update({
       where: { id: ticketId },
       data: {
@@ -684,6 +684,9 @@ export async function rejectResolution(
   const data = rejectionSchema.parse({ reason });
   return db.$transaction(async (tx) => {
     const { user, ticket, now } = await pendingConfirmation(tx, actorId, ticketId);
+    // Shared lock, as in claim/transfer: a concurrent team change or deactivation of the
+    // technician commits first or waits for this transaction.
+    if (ticket.assigneeId) await lockAssignee(tx, ticket.assigneeId);
     // The previous assignee keeps the ticket only while still able to work on it.
     const assignee = ticket.assigneeId
       ? await tx.user.findFirst({

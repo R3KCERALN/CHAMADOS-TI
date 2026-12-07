@@ -28,7 +28,11 @@ import { ticketAction } from '@/app/actions';
 import { ActionForm, FieldError, Submit } from '@/components/form';
 import { Pagination } from '@/components/pagination';
 import { Status } from '@/components/tickets';
-import { confirmationDaysLeft } from '@/lib/confirmation';
+import {
+  CONFIRMATION_DAYS,
+  confirmationDaysLeft,
+  needsRequesterConfirmation,
+} from '@/lib/confirmation';
 import { RESOLUTION_NOTE_MIN } from '@/lib/validation';
 import {
   formatDate,
@@ -118,7 +122,19 @@ export default async function TicketPage({
   const created = search.criado;
   // Only the requester answers the confirmation; technicians and ADMIN just see the deadline.
   const pending = ticket.status === 'RESOLVIDO' && ticket.confirmationStatus === 'PENDENTE';
-  const awaitingMe = pending && ticket.requesterId === user.id;
+  const renderedAt = new Date();
+  // After the deadline the click returns 409 until the sweep closes the ticket.
+  const awaitingMe =
+    pending &&
+    ticket.requesterId === user.id &&
+    !!ticket.confirmationDueAt &&
+    ticket.confirmationDueAt > renderedAt;
+  const willConfirm = needsRequesterConfirmation({
+    requesterId: ticket.requesterId,
+    requesterActive: ticket.requester?.active,
+    requesterRole: ticket.requester?.role,
+    actorId: user.id,
+  });
   const daysLeft = ticket.confirmationDueAt ? confirmationDaysLeft(ticket.confirmationDueAt) : 1;
   // Also for the requester: the timeline shows the team move by name.
   const teams = await db.team.findMany({
@@ -348,15 +364,17 @@ export default async function TicketPage({
                           required
                           minLength={RESOLUTION_NOTE_MIN}
                           maxLength={1000}
-                          aria-describedby="resolution-error"
+                          aria-describedby="resolution-hint resolution-error"
                         />
                         <FieldError name="note" id="resolution-error" />
-                        <p className="muted small">
+                        <p id="resolution-hint" className="muted small">
                           Conte o que foi feito, com pelo menos {RESOLUTION_NOTE_MIN} caracteres.
                         </p>
                       </div>
                       <p className="muted small">
-                        O solicitante será avisado e terá 3 dias para confirmar.
+                        {willConfirm
+                          ? `O solicitante será avisado e terá ${CONFIRMATION_DAYS} dias para confirmar.`
+                          : 'Este chamado será encerrado direto, sem confirmação do solicitante.'}
                       </p>
                       <Submit>Confirmar resolução</Submit>
                     </ActionForm>

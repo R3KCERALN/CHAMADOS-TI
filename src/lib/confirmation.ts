@@ -1,4 +1,4 @@
-import type { TicketConfirmation, TicketStatus } from '../generated/prisma/client';
+import type { Role, TicketConfirmation, TicketStatus } from '../generated/prisma/client';
 import { statusLabels } from './labels';
 
 export const CONFIRMATION_DAYS = 3;
@@ -22,3 +22,15 @@ export function resolvedLabel(
 // Days shown to the requester: rounded up, never below 1.
 export const confirmationDaysLeft = (dueAt: Date, now: Date = new Date()) =>
   Math.max(1, Math.ceil((dueAt.getTime() - now.getTime()) / (24 * 60 * 60 * 1000)));
+// Single rule for who is asked to confirm a resolution: an active FUNCIONARIO requester other
+// than the person resolving. Used by changeStatus and by the resolve form.
+export const needsRequesterConfirmation = (input: {
+  requesterId: string | null;
+  requesterActive: boolean | null | undefined;
+  requesterRole: Role | null | undefined;
+  actorId: string;
+}) =>
+  !!input.requesterId &&
+  input.requesterActive === true &&
+  input.requesterRole === 'FUNCIONARIO' &&
+  input.requesterId !== input.actorId;

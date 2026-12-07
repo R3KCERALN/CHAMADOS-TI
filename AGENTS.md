@@ -22,7 +22,7 @@
 ## Persistência e concorrência
 
 - Ticket + evento + outbox na mesma transação. Assumir: UPDATE condicional (`NOVO`, responsável null); demais mutações: row lock. Sequência desempata eventos simultâneos; dados essenciais de auditoria em colunas, JSON auxiliar.
-- Confirmação: responder usa o gate compartilhado `pendingConfirmation` (row lock); o fechamento automático da rotina agendada é `UPDATE` condicional (`PENDENTE` e prazo vencido) com reconferência por chamado, e a falha de um não interrompe os demais.
+- Confirmação: responder usa o gate compartilhado `pendingConfirmation` (row lock); o fechamento automático da rotina agendada trava a linha do chamado (row lock) e reconfere `PENDENTE` e prazo vencido em cada um, e a falha de um não interrompe os demais.
 - Apoio é relação `TicketParticipant`, não principal; preservar eventos de apoio/transferência. Categoria/complexidade opcionais, alteradas por TI/ADMIN com evento.
 - FKs/histórico preservados; usuários/filiais/unidades só desativados na interface. Advisory lock mantém ADMIN ativo; proibir auto-desativação/rebaixamento.
 - Migrations SQL incrementais, preservando CHECKs/triggers; nunca resetar dados ou reescrever migrations aplicadas. Fontes: `prisma/schema.prisma`, `prisma/migrations/` e `src/lib/services.ts`.

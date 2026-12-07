@@ -266,6 +266,41 @@ test('rejecting returns the ticket to NOVO when the assignee is inactive or left
   assert.equal(tb.assigneeId, null);
   assert.equal((await events(b.id, 'REABERTO'))[0].toStatus, 'NOVO');
 });
+test('rejecting waits for a concurrent team change of the assignee and then returns to NOVO', async () => {
+  const mover = await makeUser('TI');
+  const ticket = await portal();
+  await claimTicket(mover, ticket.id);
+  await changeStatus(mover, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
+  const eletrica = await teamId(organizationId, 'ELETRICA');
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let locked!: () => void;
+  const holding = new Promise<void>((resolve) => (locked = resolve));
+  // The "admin" transaction holds FOR UPDATE on the technician and moves the team, uncommitted.
+  const change = db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${mover} FOR UPDATE`;
+    await tx.user.update({ where: { id: mover }, data: { teamId: eletrica } });
+    locked();
+    await gate;
+  });
+  await holding;
+  let done = false;
+  const reject = rejectResolution(employee, ticket.id, 'Continua com problema.').then(() => {
+    done = true;
+  });
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  assert.equal(done, false, 'reject must wait for the lock on the assignee');
+  release();
+  await change;
+  await reject;
+  const t = await read(ticket.id);
+  assert.equal(t.status, 'NOVO');
+  assert.equal(t.assigneeId, null);
+});
 test('rejecting keeps an ADMIN assignee', async () => {
   const ticket = await portal();
   await claimTicket(admin, ticket.id);

@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { confirmationDaysLeft, confirmationDueAt, resolvedLabel } from '../src/lib/confirmation';
+import {
+  confirmationDaysLeft,
+  confirmationDueAt,
+  needsRequesterConfirmation,
+  resolvedLabel,
+} from '../src/lib/confirmation';
 import { eventLabels } from '../src/lib/labels';
 
 test('resolvedLabel distingue o estado de confirmação só para chamados resolvidos', () => {
@@ -32,4 +37,18 @@ test('rótulos dos eventos de confirmação', () => {
   assert.equal(eventLabels.CONFIRMADO_AUTOMATICO, 'Fechado automaticamente por falta de resposta');
   assert.equal(eventLabels.CONFIRMACAO_LEMBRETE, 'Lembrete de confirmação enviado');
   assert.equal(eventLabels.REABERTO, 'Solicitante informou que continua com problema');
+});
+test('needsRequesterConfirmation exige solicitante FUNCIONARIO ativo e diferente de quem resolve', () => {
+  const base = {
+    requesterId: 'r',
+    requesterActive: true,
+    requesterRole: 'FUNCIONARIO' as const,
+    actorId: 't',
+  };
+  assert.equal(needsRequesterConfirmation(base), true);
+  assert.equal(needsRequesterConfirmation({ ...base, requesterId: null }), false);
+  assert.equal(needsRequesterConfirmation({ ...base, requesterActive: false }), false);
+  assert.equal(needsRequesterConfirmation({ ...base, requesterActive: undefined }), false);
+  assert.equal(needsRequesterConfirmation({ ...base, requesterRole: 'TI' }), false);
+  assert.equal(needsRequesterConfirmation({ ...base, actorId: 'r' }), false);
 });
