@@ -97,7 +97,6 @@ function navigationItems(role: Role): Item[] {
           {
             href: '/gestor',
             label: 'Indicadores',
-            mobileLabel: 'Indic.',
             icon: ChartNoAxesCombined,
           },
         ]

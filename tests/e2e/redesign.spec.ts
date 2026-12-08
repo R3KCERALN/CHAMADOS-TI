@@ -85,7 +85,8 @@ async function noOverflow(page: Page) {
       },
     ),
   }));
-  expect(dimensions.document <= dimensions.viewport, JSON.stringify(dimensions)).toBe(true);
+  // Soft: a failure at one width must not skip the captures at the other widths.
+  expect.soft(dimensions.document <= dimensions.viewport, JSON.stringify(dimensions)).toBe(true);
 }
 
 async function login(page: Page, userId: string) {
@@ -107,7 +108,7 @@ async function capture(page: Page, screen: string, width: number) {
     const axe = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
       .analyze();
-    expect(axe.violations, `${path}: violações axe`).toEqual([]);
+    expect.soft(axe.violations, `${path}: violações axe`).toEqual([]);
     await noOverflow(page);
   });
 }
@@ -217,7 +218,7 @@ test('capturas da visão geral e da confirmação pendente como funcionário sol
   }
 });
 
-test('capturas da página de login e do subtítulo da marca', async ({ page }) => {
+test('capturas da página de login', async ({ page }) => {
   await page.goto('/login');
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
@@ -247,7 +248,7 @@ for (const width of [1440, 390, 360]) {
       await expect(menu.locator('a')).toHaveCount(6);
       await expect(menu.getByRole('link', { name: 'Chamados', exact: true })).toBeVisible();
       await expect(menu.getByRole('link', { name: 'Indicadores', exact: true })).toHaveText(
-        'Indic.',
+        'Indicadores',
       );
       await expect(menu.getByRole('link', { name: 'Administração', exact: true })).toHaveAttribute(
         'aria-current',

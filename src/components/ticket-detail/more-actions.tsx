@@ -1,7 +1,7 @@
 import { ticketAction } from '@/app/actions';
 import { ActionForm, Submit } from '@/components/form';
 import { Hidden } from './hidden';
-import { ChevronDown, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 export function MoreActions({
   id,
@@ -23,9 +23,7 @@ export function MoreActions({
   if (!editable && !moveTargets.length) return null;
   return (
     <details className="panel padded more-actions">
-      <summary>
-        Mais ações <ChevronDown size={18} aria-hidden="true" />
-      </summary>
+      <summary>Mais ações</summary>
       {editable && (
         <details className="action-details">
           <summary>Transferir responsável</summary>

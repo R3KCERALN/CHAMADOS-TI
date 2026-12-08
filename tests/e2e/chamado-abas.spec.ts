@@ -196,8 +196,8 @@ test('solicitante: duas abas, contexto e responsável no fim de Atendimento, sem
   const technicianHtml = await (await page.request.get(url('?aba=detalhes'))).text();
   expect(technicianHtml).toContain(description.trim());
   for (const text of detailsTexts) expect(technicianHtml).toContain(text);
-  await page.getByRole('button', { name: 'Sair', exact: true }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  // Drop the session without depending on any visible "Sair" button at the current viewport.
+  await page.context().clearCookies();
   await login(page, f.employee);
   await page.goto(url('?aba=detalhes'));
   await atendimento(page);
@@ -316,9 +316,15 @@ for (const width of [390, 1440]) {
         if (aba === 'atendimento') {
           await page.evaluate(() => window.scrollTo(0, 0));
           expect(await page.evaluate(() => window.scrollY)).toBe(0);
-          await page.getByLabel('Adicionar comentário').focus();
-          const field = (await page.getByLabel('Adicionar comentário').boundingBox())!;
-          expect(field.y + field.height).toBeLessThanOrEqual((await nav(page).boundingBox())!.y);
+          const comment = page.getByLabel('Adicionar comentário');
+          const navTop = (await nav(page).boundingBox())!.y;
+          // Without the scroll margin the field would stay under the fixed bar: prove it starts there.
+          const before = (await comment.boundingBox())!;
+          expect(before.y + before.height).toBeGreaterThan(navTop);
+          await comment.focus();
+          expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+          const field = (await comment.boundingBox())!;
+          expect(field.y + field.height).toBeLessThanOrEqual(navTop);
         }
       }
       // Full-page capture would otherwise paint the offscreen fixed skip link inside the image.

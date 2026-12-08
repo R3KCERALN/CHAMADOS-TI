@@ -2,6 +2,11 @@ import Link from 'next/link';
 import { ClipboardList, History, Info } from 'lucide-react';
 import { tabHref, ticketTabLabels, type TicketTab } from '@/lib/ticket-tabs';
 
+function countNoun(tab: TicketTab, count: number) {
+  if (tab === 'atendimento') return count === 1 ? 'comentário' : 'comentários';
+  return count === 1 ? 'evento' : 'eventos';
+}
+
 const icons = { atendimento: ClipboardList, historico: History, detalhes: Info };
 
 export function TabsNav({
@@ -30,7 +35,16 @@ export function TabsNav({
             <Icon size={22} aria-hidden="true" />
             <span>
               {ticketTabLabels[tab]}
-              {count > 0 && <span className="ticket-tab-count">{count}</span>}
+              {count > 0 && (
+                <>
+                  <span className="ticket-tab-count" aria-hidden="true">
+                    {count}
+                  </span>
+                  <span className="sr-only">
+                    , {count} {countNoun(tab, count)}
+                  </span>
+                </>
+              )}
             </span>
           </Link>
         );

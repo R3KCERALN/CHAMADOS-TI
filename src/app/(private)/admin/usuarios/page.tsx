@@ -82,9 +82,7 @@ export default async function UsersPage({
                 <tr key={person.id}>
                   <td>
                     <strong>{person.name}</strong>
-                    {person.stockKeeper && (
-                      <span className="status status-stock">Estoque</span>
-                    )}
+                    {person.stockKeeper && <span className="status status-stock">Estoque</span>}
                     <small>@{person.username}</small>
                   </td>
                   <td>{person.department.name}</td>

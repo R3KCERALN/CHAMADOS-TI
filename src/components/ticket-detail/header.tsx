@@ -40,7 +40,7 @@ export function TicketHeader({
             {urgency.label && (
               <>
                 <AlertTriangle size={16} aria-hidden="true" />
-                {urgency.label}
+                <span aria-hidden="true">{urgency.label}</span>
               </>
             )}
           </span>

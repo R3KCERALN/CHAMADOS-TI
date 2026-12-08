@@ -501,18 +501,6 @@ select:focus {
   justify-content: center;
   border-radius: 10px;
 }
-.blue {
-  background: #edf2fa;
-  color: #52729e;
-}
-.green {
-  background: #eaf4ee;
-  color: #388260;
-}
-.amber {
-  background: #fcf4e6;
-  color: #a77930;
-}
 .stat-card > strong {
   display: block;
   font-size: 35px;
@@ -574,19 +562,6 @@ select:focus {
 .ticket-row:hover {
   background: #fafcfb;
 }
-.impact-bar {
-  width: 3px;
-  height: 37px;
-  border-radius: 3px;
-  flex-shrink: 0;
-  background: #c1d4cb;
-}
-.impact-BLOQUEADO {
-  background: #d48471;
-}
-.impact-PARCIAL {
-  background: #d5b472;
-}
 .ticket-main {
   flex: 1;
   min-width: 0;
@@ -606,9 +581,6 @@ select:focus {
 .ticket-eyebrow > span + span {
   border-left: 1px solid #dfe6e1;
   padding-left: 11px;
-}
-.blocked-label {
-  color: #a54c3b !important;
 }
 .ticket-main h3 {
   font-size: 13px;
@@ -1437,9 +1409,6 @@ tbody tr:hover {
     padding: 9px 7px;
     gap: 5px;
   }
-  .quick-sidebar svg:last-child {
-    display: none;
-  }
   .nav-label {
     font-size: 8px;
   }
@@ -1670,10 +1639,6 @@ tbody tr:hover {
     width: calc(100% - 18px);
     flex: initial;
   }
-  .ticket-row > .status {
-    margin-left: 15px;
-    font-size: 10px;
-  }
   .ticket-eyebrow {
     flex-wrap: wrap;
     gap: 7px;
@@ -1873,9 +1838,6 @@ tbody tr:hover {
   }
   .notice {
     font-size: 12px;
-  }
-  .blocked-label {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

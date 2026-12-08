@@ -1,7 +1,6 @@
 import { ticketAction } from '@/app/actions';
 import { ActionForm, FieldError, Submit } from '@/components/form';
 import { Hidden } from './hidden';
-import { ChevronDown } from 'lucide-react';
 import { CONFIRMATION_DAYS } from '@/lib/confirmation';
 import { RESOLUTION_NOTE_MIN } from '@/lib/validation';
 import { waitingLabels, complexityLabels } from '@/lib/labels';
@@ -115,9 +114,7 @@ export function PrimaryActions({
           </section>
         ) : (
           <details id="resolver" className="action-details resolution-block">
-            <summary className="resolve-summary button secondary">
-              Resolver chamado <ChevronDown size={17} aria-hidden="true" />
-            </summary>
+            <summary className="resolve-summary button secondary">Resolver chamado</summary>
             {resolutionForm}
           </details>
         ))}

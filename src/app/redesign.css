@@ -65,10 +65,6 @@
   color: var(--white);
 }
 
-.action-details > summary.button.resolve-summary svg {
-  margin-right: 0;
-}
-
 .button.danger {
   background: var(--danger-bg);
   border-color: var(--danger-border);
@@ -79,7 +75,8 @@
   background: var(--danger-hover-bg);
 }
 
-/* Match existing selector specificity, including the mobile overrides. */
+/* Minimum 12px for small text: these selectors repeat the ones in globals.css (including the
+   mobile overrides) so this later rule wins at equal specificity. */
 .eyebrow,
 .hero .eyebrow,
 .detail-aside .eyebrow,
@@ -96,7 +93,6 @@
 .ticket-eyebrow,
 .ticket-main p,
 .status,
-.ticket-row > .status,
 .admin-shortcut small,
 .field-hint,
 .impact-option small,
@@ -384,12 +380,18 @@ td small,
 }
 
 @media (max-width: 700px) {
+  /* Each item takes its own text width plus an equal share of the spare room, so six items fit
+     at 360px without breaking a word. */
   .mobile-nav {
     align-items: stretch;
+    padding: 0 2px;
   }
 
   .mobile-nav a {
     position: relative;
+    flex: 1 1 auto;
+    min-width: 48px;
+    padding-inline: 2px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -397,8 +399,9 @@ td small,
     gap: 4px;
     min-height: 76px;
     color: var(--muted);
-    hyphens: auto;
-    overflow-wrap: anywhere;
+    hyphens: none;
+    overflow-wrap: normal;
+    white-space: nowrap;
   }
 
   .mobile-nav a.active {
@@ -608,7 +611,7 @@ td small,
     min-height: 64px;
     padding-bottom: env(safe-area-inset-bottom);
     background: var(--white);
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--muted);
     border-bottom: 0;
   }
 
@@ -685,15 +688,10 @@ td small,
 
 .more-actions > summary,
 .resolution-block > summary.resolve-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   min-height: var(--button-height);
   font-size: var(--text-button);
   font-weight: 700;
   cursor: pointer;
-  list-style: none;
 }
 
 .more-actions > summary::-webkit-details-marker,
@@ -701,14 +699,52 @@ td small,
   display: none;
 }
 
-.more-actions > summary > svg,
-.resolution-block > summary > svg {
-  flex-shrink: 0;
+/* One disclosure indicator for every collapsible summary: a decorative chevron (no text, so
+   screen readers skip it) that turns upward while the details are open. */
+.action-details > summary,
+.more-actions > summary,
+.resolution-block > summary.resolve-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
 }
 
-.more-actions[open] > summary > svg,
-.resolution-block[open] > summary > svg {
-  transform: rotate(180deg);
+.ticket-data-details > summary {
+  position: relative;
+  padding-right: 36px;
+  list-style: none;
+}
+
+.action-details > summary::-webkit-details-marker,
+.ticket-data-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.action-details > summary::after,
+.more-actions > summary::after,
+.ticket-data-details > summary::after {
+  content: '';
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-3px) rotate(45deg);
+}
+
+.ticket-data-details > summary::after {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  margin-top: -4px;
+}
+
+.action-details[open] > summary::after,
+.more-actions[open] > summary::after,
+.ticket-data-details[open] > summary::after {
+  transform: translateY(3px) rotate(-135deg);
 }
 
 .more-actions > summary:focus-visible,
@@ -734,7 +770,7 @@ td small,
     max-height: 40vh;
     overflow-y: auto;
     background: var(--white);
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--muted);
   }
 
   .ticket-action-bar .button {
