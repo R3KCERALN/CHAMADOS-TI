@@ -1122,6 +1122,7 @@ legend {
   margin: 0 8px;
 }
 .table-scroll {
+  position: relative;
   overflow: auto;
 }
 table {
