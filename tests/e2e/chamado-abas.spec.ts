@@ -553,3 +553,60 @@ for (const width of [390, 1440]) {
     }
   });
 }
+
+// Fase 2 screenshots: axe and overflow run first on every state; the viewport shot keeps the fixed
+// bars where the user sees them, the full-page shot shows the whole tab.
+async function capturePhase2(page: Page, name: string, width: number) {
+  const size = width === 1440 ? 'desktop' : 'mobile';
+  const path = `test-results/screenshots/fase2-${name}-${size}`;
+  await page.evaluate(() => document.fonts.ready);
+  await noOverflow(page);
+  expect(
+    (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze())
+      .violations,
+    `${path}: violações axe`,
+  ).toEqual([]);
+  const style = '.skip-link:not(:focus) { visibility: hidden; }';
+  await page.screenshot({ path: `${path}.png`, style, fullPage: false });
+  await page.screenshot({ path: `${path}-completa.png`, style, fullPage: true });
+}
+
+for (const width of [390, 1440]) {
+  test(`capturas da fase 2: técnico nas abas e estados a ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await login(page, f.tech);
+    for (const aba of ['atendimento', 'historico', 'detalhes']) {
+      await page.goto(`/chamados/${actionActiveId}?aba=${aba}`);
+      await expect(nav(page).locator('[aria-current="page"]')).toBeVisible();
+      await expect(page.locator('.ticket-action-bar')).toHaveCount(1);
+      await capturePhase2(page, `${aba}-tecnico`, width);
+      if (aba === 'atendimento' && width === 390) {
+        await page.locator('.more-actions > summary').click();
+        await expect(page.locator('details.more-actions')).toHaveAttribute('open', '');
+        await capturePhase2(page, 'atendimento-tecnico-mais-acoes', width);
+      }
+    }
+    await page.goto(`/chamados/${actionResolvedId}?aba=atendimento`);
+    await expect(page.locator('.description')).toBeVisible();
+    await expect(page.locator('.ticket-action-bar')).toHaveCount(0);
+    await capturePhase2(page, 'atendimento-tecnico-resolvido', width);
+    await page.goto(`/chamados/${actionNewId}?aba=atendimento`);
+    await expect(
+      page
+        .locator('.ticket-action-bar')
+        .getByRole('button', { name: 'Assumir chamado', exact: true }),
+    ).toBeVisible();
+    await capturePhase2(page, 'atendimento-tecnico-novo', width);
+  });
+
+  test(`capturas da fase 2: solicitante com confirmação pendente a ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await login(page, f.employee);
+    await page.goto(`/chamados/${resolvedId}?aba=atendimento`);
+    await expect(page.locator('.confirmation-banner')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Resolveu', exact: true })).toBeVisible();
+    await capturePhase2(page, 'atendimento-solicitante-confirmacao', width);
+  });
+}
