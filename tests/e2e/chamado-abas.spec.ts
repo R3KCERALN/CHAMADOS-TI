@@ -10,12 +10,17 @@ import {
   changeStatus,
   addComment,
   moveTicketTeam,
+  setSupport,
 } from '../../src/lib/services';
 
 let f: Awaited<ReturnType<typeof stockFixture>>;
 let ticketId: string;
 let resolvedId: string;
 let fleetId: string;
+let actionNewId: string;
+let actionActiveId: string;
+let actionResolvedId: string;
+let waitingId: string;
 const companyName = 'Filial exclusiva das abas';
 const description =
   'O sistema da filial apresenta falhas e precisa de atendimento. ' +
@@ -49,6 +54,30 @@ test.beforeAll(async () => {
   });
   fleetId = (await create('Revisão enviada para a Frota, ainda sem veículo.')).id;
   await moveTicketTeam(f.admin, fleetId, await teamId(f.organizationId, 'FROTA'));
+  actionNewId = (await create('Chamado novo para a matriz de ações e permissões.')).id;
+  await claimTicket(f.tech, actionNewId);
+  await setSupport(f.tech, actionNewId, f.electrician, true);
+  await moveTicketTeam(f.admin, actionNewId, f.electric);
+  await moveTicketTeam(f.admin, actionNewId, f.ti);
+  actionActiveId = (await create(description)).id;
+  await claimTicket(f.tech, actionActiveId);
+  await setSupport(f.tech, actionActiveId, f.electrician, true);
+  actionResolvedId = (await create('Chamado resolvido da matriz de ações.')).id;
+  await claimTicket(f.tech, actionResolvedId);
+  await setSupport(f.tech, actionResolvedId, f.electrician, true);
+  await changeStatus(f.tech, actionResolvedId, {
+    status: 'RESOLVIDO',
+    complexity: 'BAIXA',
+    note: 'Serviço concluído para testar permissões.',
+  });
+  waitingId = (await create('Chamado aguardando para a matriz de ações.')).id;
+  await claimTicket(f.tech, waitingId);
+  await changeStatus(f.tech, waitingId, {
+    status: 'AGUARDANDO',
+    waitingReason: 'PECA',
+    note: 'Peça em separação.',
+  });
+  await setSupport(f.tech, waitingId, f.electrician, true);
   await mkdir('test-results/screenshots', { recursive: true });
 });
 test.afterAll(() => db.$disconnect());
@@ -298,6 +327,229 @@ for (const width of [390, 1440]) {
         path: `test-results/screenshots/task8-${aba}-${width}.png`,
         fullPage: true,
       });
+    }
+  });
+}
+
+// A wrong permission branch, duplicate form or escaped secondary action must fail these cases.
+for (const role of ['tech', 'admin', 'electrician', 'employee', 'other'] as const) {
+  test(`barra da ação: estados e permissões de ${role}`, async ({ page }) => {
+    await login(page, f[role]);
+    const permitted = role === 'tech' || role === 'admin';
+    for (const [id, kind] of [
+      [actionNewId, 'claim'],
+      [actionActiveId, 'resolve'],
+      [waitingId, 'resume'],
+      [actionResolvedId, null],
+    ] as const) {
+      // The electrician has access only through support, including NOVO after the team move.
+      const expected = permitted || (role === 'other' && kind === 'claim') ? kind : null;
+      await page.goto(`/chamados/${id}?aba=atendimento`);
+      await expect(page.locator('.description')).toBeVisible();
+      const bar = page.locator('.ticket-action-bar');
+      await expect(bar).toHaveCount(expected ? 1 : 0);
+      await expect(page.locator('.ticket-detail-page')).toHaveClass(
+        expected ? /has-action-bar/ : /^(?!.*has-action-bar)/,
+      );
+      await expect(page.locator('form:has(input[name="intent"][value="claim"])')).toHaveCount(
+        expected === 'claim' ? 1 : 0,
+      );
+      await expect(
+        page.locator('form:has(input[name="status"][value="EM_ATENDIMENTO"])'),
+      ).toHaveCount(expected === 'resume' ? 1 : 0);
+      if (expected === 'claim')
+        await expect(
+          bar.getByRole('button', { name: 'Assumir chamado', exact: true }),
+        ).toBeVisible();
+      if (expected === 'resume')
+        await expect(
+          bar.getByRole('button', { name: 'Retomar atendimento', exact: true }),
+        ).toBeVisible();
+      if (expected === 'resolve')
+        await expect(
+          bar.getByRole('link', { name: 'Resolver chamado', exact: true }),
+        ).toHaveAttribute('href', `/chamados/${id}?aba=atendimento#resolver`);
+      await expect(page.locator('#resolution')).toHaveCount(
+        permitted && (kind === 'resolve' || kind === 'resume') ? 1 : 0,
+      );
+      if (expected === 'resume') {
+        await expect(page.locator('details#resolver')).not.toHaveAttribute('open');
+        await page.locator('#resolver > summary').click();
+        await expect(page.locator('#resolution')).toBeVisible();
+      }
+      if (role === 'employee') await expect(page.locator('.ticket-summary')).toHaveCount(0);
+      if (!permitted) {
+        await expect(page.locator('.more-actions')).toHaveCount(0);
+        await expect(
+          page.getByRole('button', { name: 'Assumir chamado', exact: true }),
+        ).toHaveCount(expected === 'claim' ? 1 : 0);
+      }
+      for (const aba of role === 'employee' ? ['historico'] : ['historico', 'detalhes']) {
+        await page.goto(`/chamados/${id}?aba=${aba}`);
+        await expect(nav(page).locator('[aria-current="page"]')).toContainText(
+          aba === 'historico' ? 'Histórico' : 'Detalhes',
+        );
+        await expect(bar).toHaveCount(expected ? 1 : 0);
+        await expect(page.locator('#resolution, .more-actions')).toHaveCount(0);
+        await expect(page.locator('form:has(input[name="intent"][value="claim"])')).toHaveCount(
+          expected === 'claim' ? 1 : 0,
+        );
+        await expect(
+          page.locator('form:has(input[name="status"][value="EM_ATENDIMENTO"])'),
+        ).toHaveCount(expected === 'resume' ? 1 : 0);
+      }
+    }
+  });
+}
+
+test('resolver entre abas, erro no mesmo formulário e ações secundárias agrupadas', async ({
+  page,
+}) => {
+  await login(page, f.tech);
+  for (const aba of ['historico', 'detalhes']) {
+    await page.goto(`/chamados/${actionActiveId}?aba=${aba}`);
+    await expect(page.locator('#resolution')).toHaveCount(0);
+    if (aba === 'detalhes') {
+      const panel = page
+        .locator('section')
+        .filter({ has: page.getByRole('heading', { name: 'Equipe de atendimento', exact: true }) });
+      await expect(panel).toHaveCount(1);
+      await expect(panel.locator('.assignee-name')).toHaveText('Pessoa TI');
+      await expect(panel.locator('.support-person')).toContainText('Pessoa TI');
+      await expect(panel.locator('form, button, select')).toHaveCount(0);
+    }
+    await page.getByRole('link', { name: 'Resolver chamado', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/${actionActiveId}\\?aba=atendimento#resolver$`));
+    await expect(page.locator('#resolution')).toHaveCount(1);
+    await expect(page.locator('#resolution')).toBeVisible();
+    await expect(page.locator('#resolver')).not.toHaveJSProperty('tagName', 'DETAILS');
+  }
+  const form = page.locator('#resolver form');
+  await form.locator('#resolution-complexity').selectOption('BAIXA');
+  // Exercise the server boundary, bypassing only browser constraint validation.
+  await form.evaluate((el: HTMLFormElement) => {
+    el.noValidate = true;
+  });
+  for (const report of ['', 'Curto']) {
+    await form.locator('#resolution').fill(report);
+    await form.getByRole('button', { name: 'Confirmar resolução', exact: true }).click();
+    await expect(form.locator('#resolution-error')).toBeVisible();
+    await expect(form.locator('#resolution')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page).toHaveURL(new RegExp(`/${actionActiveId}\\?aba=atendimento#resolver$`));
+    await expect(nav(page).locator('[aria-current="page"]')).toContainText('Atendimento');
+    await expect(page.locator('#resolution')).toHaveCount(1);
+  }
+  const more = page.locator('details.more-actions');
+  await expect(more).toHaveCount(1);
+  await expect(more).not.toHaveAttribute('open');
+  await expect(
+    page.locator('summary.button.secondary').filter({ hasText: 'Colocar em aguardando' }),
+  ).toBeVisible();
+  await more.locator(':scope > summary').click();
+  for (const label of ['Transferir responsável', 'Mudar de equipe']) {
+    const summary = page.locator('summary').filter({ hasText: label });
+    await expect(summary).toHaveCount(1);
+    await expect(more.locator('summary').filter({ hasText: label })).toHaveCount(1);
+    await summary.click();
+  }
+  for (const intent of ['assign', 'team-move', 'support-add', 'support-remove']) {
+    const selector = `form:has(input[name="intent"][value="${intent}"])`;
+    await expect(more.locator(selector)).toHaveCount(1);
+    await expect(page.locator(selector)).toHaveCount(1);
+  }
+  await expect(more.getByRole('button', { name: 'Adicionar apoio', exact: true })).toBeVisible();
+  await expect(more.getByRole('button', { name: 'Remover', exact: true })).toBeVisible();
+});
+
+for (const width of [390, 1440]) {
+  test(`barra e ações acessíveis sem cobrir conteúdo ou foco a ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await login(page, f.tech);
+    for (const [id, state] of [
+      [actionNewId, 'novo'],
+      [waitingId, 'aguardando'],
+      [actionActiveId, 'atendimento'],
+      [actionResolvedId, 'resolvido'],
+    ] as const) {
+      await page.goto(`/chamados/${id}?aba=atendimento`);
+      await expect(page.locator('.description')).toBeVisible();
+      const bar = page.locator('.ticket-action-bar');
+      await expect(bar).toHaveCount(state === 'resolvido' ? 0 : 1);
+      if (state !== 'resolvido') {
+        expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe(
+          width === 390 ? 'fixed' : 'static',
+        );
+        const box = (await bar.boundingBox())!;
+        expect((await bar.locator('.button').boundingBox())!.height).toBeGreaterThanOrEqual(52);
+        if (width === 390) {
+          expect(
+            Math.abs(box.y + box.height - (await nav(page).boundingBox())!.y),
+          ).toBeLessThanOrEqual(1);
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          const last = (await page.locator('.ticket-tab-content > :last-child').boundingBox())!;
+          expect(last.y + last.height).toBeLessThanOrEqual(box.y);
+          if (state === 'atendimento') {
+            await page.evaluate(() => window.scrollTo(0, 0));
+            expect(await page.evaluate(() => window.scrollY)).toBe(0);
+            await page.locator('#resolution').focus();
+            expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+            const field = (await page.locator('#resolution').boundingBox())!;
+            expect(field.y + field.height).toBeLessThanOrEqual(box.y);
+            // A reduced viewport simulates the space available with a mobile keyboard.
+            await page.setViewportSize({ width, height: 520 });
+            await page.locator('#resolution-complexity').focus();
+            await page.evaluate(() => window.scrollTo(0, 0));
+            await page.locator('#resolution').focus();
+            expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+            const reducedField = (await page.locator('#resolution').boundingBox())!;
+            expect(reducedField.y + reducedField.height).toBeLessThanOrEqual(
+              (await bar.boundingBox())!.y,
+            );
+            await page.setViewportSize({ width, height: 844 });
+          }
+        } else {
+          const header = (await page.locator('.ticket-header').boundingBox())!;
+          expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
+          const aside = page.getByRole('complementary', { name: 'Resumo do chamado', exact: true });
+          await expect(aside).toBeVisible();
+          await expect(aside.locator('[id], form, button')).toHaveCount(0);
+        }
+      }
+      await noOverflow(page);
+      expect(
+        (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze())
+          .violations,
+      ).toEqual([]);
+      if (state === 'atendimento') {
+        if (width === 390)
+          await expect(page.getByRole('complementary', { name: 'Resumo do chamado' })).toBeHidden();
+        await page.locator('#resolution').scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: `test-results/screenshots/task9-atendimento-${width}.png`,
+          style: '.skip-link:not(:focus) { visibility: hidden; }',
+          fullPage: true,
+        });
+        await page.locator('.more-actions > summary').click();
+        await noOverflow(page);
+        expect(
+          (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze())
+            .violations,
+        ).toEqual([]);
+        await page.screenshot({
+          path: `test-results/screenshots/task9-mais-acoes-${width}.png`,
+          style: '.skip-link:not(:focus) { visibility: hidden; }',
+          fullPage: true,
+        });
+        await page.goto(`/chamados/${actionActiveId}?aba=detalhes`);
+        await expect(
+          page.getByRole('heading', { name: 'Equipe de atendimento', exact: true }),
+        ).toBeVisible();
+        await page.screenshot({
+          path: `test-results/screenshots/task9-detalhes-${width}.png`,
+          style: '.skip-link:not(:focus) { visibility: hidden; }',
+          fullPage: true,
+        });
+      }
     }
   });
 }

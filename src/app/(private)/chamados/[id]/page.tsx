@@ -14,6 +14,10 @@ import { AppError } from '@/lib/errors';
 import { confirmationDaysLeft, needsRequesterConfirmation } from '@/lib/confirmation';
 import { ConfirmationBanner } from '@/components/ticket-detail/confirmation-banner';
 import { DescriptionPanel } from '@/components/ticket-detail/description-panel';
+import { ActionBar } from '@/components/ticket-detail/action-bar';
+import { MoreActions } from '@/components/ticket-detail/more-actions';
+import { SummaryAside } from '@/components/ticket-detail/summary-aside';
+import { actionBarKind } from '@/lib/ticket-action';
 import { PrimaryActions } from '@/components/ticket-detail/primary-actions';
 import { CommentsPanel } from '@/components/ticket-detail/comments-panel';
 import { HistoryPanel } from '@/components/ticket-detail/history-panel';
@@ -171,25 +175,25 @@ export default async function TicketPage({
   );
   const teamPanel = (
     <TeamPanel
-      id={id}
       assigneeName={ticket.assignee?.name ?? null}
       startedAt={ticket.startedAt}
       participants={ticket.participants.map(({ userId, user: { name, active } }) => ({
         userId,
         user: { name, active },
       }))}
-      editable={editable}
-      available={available}
     />
   );
   return (
-    <div className="ticket-detail-page">
+    <div
+      className={`ticket-detail-page${actionBarKind({ status: ticket.status, canClaim, editable }) ? ' has-action-bar' : ''}`}
+    >
       <LiveUpdates initialRevision={revision} intervalMs={LIVE_POLL_MS} />
       <Link href="/chamados" className="back-link">
         <ArrowLeft size={17} />
         Voltar aos chamados
       </Link>
       <TicketHeader ticket={ticket} />
+      <ActionBar id={id} status={ticket.status} canClaim={canClaim} editable={editable} />
       {created && (
         <p className="notice success" role="status">
           Chamado registrado com sucesso. Você pode acompanhar cada etapa aqui.
@@ -199,53 +203,71 @@ export default async function TicketPage({
       <TabsNav ticketId={id} active={tab} tabs={ticketTabs(user.role)} counts={ticket._count} />
       <div className="ticket-tab-content">
         {tab === 'atendimento' && (
-          <>
-            <DescriptionPanel
-              impact={ticket.impact}
-              vehicleLabel={ticket.vehicle ? vehicleLabel(ticket.vehicle) : null}
-              vehicleActive={ticket.vehicle?.active ?? null}
-              description={ticket.description}
-              waitingReason={ticket.waitingReason}
-              waitingNote={ticket.waitingNote}
-              resolvedAt={ticket.resolvedAt}
-              showConfirmationDeadline={
-                pending && !awaitingMe && tech && !!ticket.confirmationDueAt
-              }
-              confirmationDueAt={ticket.confirmationDueAt}
-            />
-            {tech && ((ticket.status === 'NOVO' && canClaim) || editable) && (
-              <PrimaryActions
+          <div className={tech ? 'ticket-atendimento-layout' : undefined}>
+            <div className="ticket-atendimento-main">
+              <DescriptionPanel
+                impact={ticket.impact}
+                vehicleLabel={ticket.vehicle ? vehicleLabel(ticket.vehicle) : null}
+                vehicleActive={ticket.vehicle?.active ?? null}
+                description={ticket.description}
+                waitingReason={ticket.waitingReason}
+                waitingNote={ticket.waitingNote}
+                resolvedAt={ticket.resolvedAt}
+                showConfirmationDeadline={
+                  pending && !awaitingMe && tech && !!ticket.confirmationDueAt
+                }
+                confirmationDueAt={ticket.confirmationDueAt}
+              />
+              {editable && (
+                <PrimaryActions
+                  id={id}
+                  status={ticket.status}
+                  editable={editable}
+                  complexity={ticket.complexity}
+                  willConfirm={willConfirm}
+                />
+              )}
+              {tech && (
+                <MoreActions
+                  id={id}
+                  editable={editable}
+                  technicians={technicians}
+                  moveTargets={moveTargets.map(({ id, name }) => ({ id, name }))}
+                  isFleet={isFleet}
+                  participants={ticket.participants}
+                  available={available}
+                />
+              )}
+              <CommentsPanel
                 id={id}
-                status={ticket.status}
-                canClaim={canClaim}
-                editable={editable}
-                complexity={ticket.complexity}
-                willConfirm={willConfirm}
-                technicians={technicians}
-                moveTargets={moveTargets.map(({ id, name }) => ({ id, name }))}
-                isFleet={isFleet}
+                comments={ticket.comments.map(({ id, author, createdAt, content }) => ({
+                  id,
+                  author,
+                  createdAt,
+                  content,
+                }))}
+                total={ticket._count.comments}
+                search={{ ...search, aba: tab }}
+                commentsPage={commentsPage}
+              />
+              {!tech && (
+                <>
+                  {contextPanel}
+                  {teamPanel}
+                </>
+              )}
+            </div>
+            {tech && (
+              <SummaryAside
+                assigneeName={ticket.assignee?.name ?? null}
+                participants={ticket.participants}
+                companyName={ticket.company?.displayName ?? null}
+                unitName={ticket.unit?.name ?? null}
+                requesterName={ticket.requesterName}
+                teamName={ticket.team.name}
               />
             )}
-            {tech && teamPanel}
-            <CommentsPanel
-              id={id}
-              comments={ticket.comments.map(({ id, author, createdAt, content }) => ({
-                id,
-                author,
-                createdAt,
-                content,
-              }))}
-              total={ticket._count.comments}
-              search={{ ...search, aba: tab }}
-              commentsPage={commentsPage}
-            />
-            {!tech && (
-              <>
-                {contextPanel}
-                {teamPanel}
-              </>
-            )}
-          </>
+          </div>
         )}
         {tab === 'historico' && (
           <HistoryPanel
@@ -294,6 +316,7 @@ export default async function TicketPage({
         {tab === 'detalhes' && tech && (
           <>
             {contextPanel}
+            {teamPanel}
             <DataFormsPanel
               id={id}
               companyId={ticket.companyId}

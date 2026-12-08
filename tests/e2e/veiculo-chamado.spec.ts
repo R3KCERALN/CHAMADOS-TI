@@ -151,6 +151,7 @@ test('chamado da Frota sem veículo avisa quem pode corrigir e o administrador v
   await logout(page);
   await login(page, f.admin);
   await page.goto(withoutVehicleUrl);
+  await page.getByText('Mais ações', { exact: true }).click();
   await page.getByText('Mudar de equipe', { exact: true }).click();
   const target = page.getByLabel('Nova equipe', { exact: true });
   await expect(target.locator('option')).toHaveText([

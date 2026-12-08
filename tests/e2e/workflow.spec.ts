@@ -204,16 +204,19 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
     .filter({ hasText: 'Não consigo abrir o sistema financeiro' })
     .click();
   const description = page.locator('.description');
-  const primaryAction = page.locator('.primary-actions');
+  const primaryAction = page.locator('.ticket-action-bar');
   const ticketContext = page.locator('.ticket-context');
   await expect(description).toBeVisible();
   await expect(primaryAction).toBeVisible();
   await expect(ticketContext).toHaveCount(0);
-  const [descriptionBox, actionBox] = await Promise.all([
-    description.boundingBox(),
+  // On mobile the action of the moment is no longer in the flow below the description: it is
+  // fixed and stacked directly on the tab bar.
+  const [actionBox, tabsBox] = await Promise.all([
     primaryAction.boundingBox(),
+    page.getByRole('navigation', { name: 'Seções do chamado', exact: true }).boundingBox(),
   ]);
-  expect(descriptionBox!.y).toBeLessThan(actionBox!.y);
+  expect(await primaryAction.evaluate((el) => getComputedStyle(el).position)).toBe('fixed');
+  expect(Math.abs(actionBox!.y + actionBox!.height - tabsBox!.y)).toBeLessThanOrEqual(1);
   await page
     .getByRole('navigation', { name: 'Seções do chamado', exact: true })
     .getByRole('link', { name: 'Detalhes', exact: true })
@@ -236,6 +239,7 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
     .click();
   await page.getByRole('button', { name: 'Assumir chamado' }).click();
   await expect(page.getByText('Em atendimento', { exact: true })).toBeVisible();
+  await page.getByText('Mais ações', { exact: true }).click();
   await page
     .getByLabel('Adicionar apoio', { exact: true })
     .selectOption({ label: 'Carla Técnica · TI' });
@@ -301,11 +305,11 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await accessible(page);
   await page.getByRole('button', { name: 'Iniciar atendimento' }).click();
   await expect(page.getByText('Em atendimento', { exact: true })).toBeVisible();
-  await expect(page.locator('.assignee-name')).toHaveText('Bruno Técnico');
   await page
     .getByRole('navigation', { name: 'Seções do chamado', exact: true })
     .getByRole('link', { name: 'Detalhes', exact: true })
     .click();
+  await expect(page.locator('.assignee-name')).toHaveText('Bruno Técnico');
   await expect(page.locator('.ticket-facts')).toContainText('Ana Financeiro');
   await expect(page.locator('.page-heading .eyebrow')).toContainText('ATENDIMENTO RÁPIDO');
   await logout(page);
@@ -362,6 +366,7 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
     .click();
   await page.getByRole('button', { name: 'Assumir chamado' }).click();
   await expect(page.getByText('Em atendimento', { exact: true })).toBeVisible();
+  await page.getByText('Mais ações', { exact: true }).click();
   await page
     .getByLabel('Adicionar apoio', { exact: true })
     .selectOption({ label: 'Bruno Técnico · TI' });
@@ -373,6 +378,10 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await expect(
     page.locator('.description').filter({ hasText: 'Tomada da bancada do financeiro' }),
   ).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: 'Detalhes', exact: true })
+    .click();
   await expect(page.locator('.assignee-name')).toHaveText('Eduardo Eletricista');
   await expect(page.getByRole('button', { name: 'Assumir chamado' })).toHaveCount(0);
   await page.goto('/chamados?filtro=apoio');

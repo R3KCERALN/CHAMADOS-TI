@@ -630,3 +630,163 @@ td small,
     flex-shrink: 0;
   }
 }
+
+/* Task 9: ação do momento, resolução e mais ações */
+.ticket-detail-page {
+  --ticket-tabs-height: 65px;
+  --ticket-action-height: calc(var(--button-large-height) + 25px);
+}
+
+.ticket-action-bar {
+  margin-bottom: 22px;
+}
+
+.ticket-action-bar > .form-stack {
+  margin: 0;
+}
+
+.ticket-action-bar .button.button-large {
+  min-height: var(--button-large-height);
+}
+
+.ticket-atendimento-main {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
+.ticket-summary {
+  display: none;
+}
+
+#resolver {
+  scroll-margin-top: 24px;
+}
+
+.resolution-block h2 {
+  margin: 0 0 18px;
+  font-size: var(--text-md);
+  color: var(--green-dark);
+}
+
+.resolution-open {
+  border-left: 4px solid var(--green);
+  padding-left: 18px;
+}
+
+.primary-actions > .action-details:first-child {
+  margin-top: 0;
+}
+
+.primary-actions .resolution-block:not(:first-child) {
+  margin-top: 24px;
+}
+
+.more-actions > summary,
+.resolution-block > summary.resolve-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--button-height);
+  font-size: var(--text-button);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.more-actions > summary::-webkit-details-marker,
+.resolution-block > summary::-webkit-details-marker {
+  display: none;
+}
+
+.more-actions > summary > svg,
+.resolution-block > summary > svg {
+  flex-shrink: 0;
+}
+
+.more-actions[open] > summary > svg,
+.resolution-block[open] > summary > svg {
+  transform: rotate(180deg);
+}
+
+.more-actions > summary:focus-visible,
+.resolution-block > summary:focus-visible {
+  outline: 2px solid var(--green-dark);
+  outline-offset: 3px;
+}
+
+.more-actions .action-details > summary {
+  min-height: var(--button-height);
+  font-size: var(--text-sm);
+}
+
+@media (width < 700px) {
+  .ticket-action-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--ticket-tabs-height) + env(safe-area-inset-bottom));
+    z-index: 10;
+    margin: 0;
+    padding: 12px;
+    max-height: 40vh;
+    overflow-y: auto;
+    background: var(--white);
+    border-top: 1px solid var(--border);
+  }
+
+  .ticket-action-bar .button {
+    width: 100%;
+  }
+
+  .ticket-detail-page.has-action-bar {
+    padding-bottom: calc(
+      var(--ticket-tabs-height) + var(--ticket-action-height) + env(safe-area-inset-bottom) + 24px
+    );
+  }
+
+  .has-action-bar :is(input, select, textarea, button, summary, a, [tabindex]) {
+    scroll-margin-bottom: calc(
+      var(--ticket-tabs-height) + var(--ticket-action-height) + env(safe-area-inset-bottom) + 24px
+    );
+  }
+}
+
+@media (width >= 700px) {
+  .ticket-atendimento-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(190px, 260px);
+    align-items: start;
+    gap: 22px;
+  }
+
+  .ticket-summary {
+    display: block;
+    min-width: 0;
+  }
+
+  .ticket-summary h2 {
+    margin: 0 0 18px;
+    font-size: var(--text-md);
+  }
+
+  .ticket-summary dl,
+  .ticket-summary dd,
+  .ticket-summary dd p {
+    margin: 0;
+  }
+
+  .ticket-summary dt {
+    color: var(--muted);
+    font-size: var(--text-xs);
+    margin-top: 16px;
+  }
+
+  .ticket-summary dd {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
