@@ -107,7 +107,7 @@ Valem as do `AGENTS.md`. As que este projeto toca:
 - solicitante com confirmação pendente: a faixa atual, com Resolveu em destaque;
 - sem ação: não aparece.
 
-No celular a barra fica fixa na parte de baixo da tela quando há ação; no desktop o botão fica inline, logo abaixo do cabeçalho, sem fixar. Assumir e Retomar são envios de um clique, direto na barra. **Resolver** não envia: o botão é um link para o formulário de resolução, que aparece **uma só vez**, aberto e em destaque dentro da aba Atendimento (complexidade, relatório e `FieldError`, como hoje). Os erros aparecem ali mesmo, depois de um envio que falhou.
+No celular a barra de ação fica fixa na parte de baixo da tela quando há ação, **empilhada logo acima da barra de abas** (que fica no rodapé), e o conteúdo ganha espaço extra embaixo para as duas; no desktop o botão fica inline, logo abaixo do cabeçalho, sem fixar. Assumir e Retomar são envios de um clique, direto na barra. **Resolver** não envia: o botão é um link para o formulário de resolução, que aparece **uma só vez**, aberto e em destaque dentro da aba Atendimento (complexidade, relatório e `FieldError`, como hoje). Os erros aparecem ali mesmo, depois de um envio que falhou.
 
 **Abas** (`?aba=atendimento|historico|detalhes`, padrão `atendimento`, valor desconhecido cai no padrão; troca de aba é um link, sem JavaScript novo). Regra de divisão: **ações de fluxo ficam em Atendimento; formulários de dados ficam em Detalhes.**
 
@@ -124,6 +124,7 @@ No celular a barra fica fixa na parte de baixo da tela quando há ação; no des
 - Os formulários de localização e classificação ficam recolhidos por padrão na aba Detalhes, mostrando o valor atual.
 - FUNCIONARIO vê só Atendimento e Histórico, e continua sem os blocos que hoje já não vê. Como hoje ele já vê o contexto do chamado e o responsável, esses dois aparecem para ele como um bloco somente leitura no fim de Atendimento (para não perder informação), e o cabeçalho mostra o responsável para todos.
 - A faixa de confirmação do solicitante fica **acima das abas**, para todos, com Resolveu e "Continua com problema" na própria faixa. O solicitante não usa a barra de ação fixa.
+- **Apresentação das abas (pedido do dono do pedido em 2026-12-08):** no **celular** (abaixo de 700 px) as abas viram uma **barra de botões fixa na parte de baixo da tela**, cada botão com ícone e nome (Atendimento, Histórico, Detalhes), altura de pelo menos 56 px, alvo de toque de 48 px, respeitando a área segura do iPhone (`env(safe-area-inset-bottom)`); no **desktop** ficam como abas comuns, abaixo do cabeçalho. Os mesmos links `?aba=`, sem JavaScript novo. A navegação principal do celular continua onde está, na faixa sob a barra do topo.
 - Cada aba mostra a contagem quando faz sentido (comentários, eventos). Os links de paginação preservam `aba`.
 - As ações de chamado não redirecionam (só "mover de equipe" sai da tela), então o endereço, e com ele a aba, permanece depois de uma ação. Nenhum campo novo nos formulários.
 - No desktop, uma coluna estreita à direita mostra só o resumo somente leitura (responsável principal, apoio, filial, solicitante, equipe).
@@ -164,6 +165,7 @@ Sem migration, sem dados, sem variável nova. Deploy normal. O service worker n�
 - Divisão das abas: ações de fluxo em Atendimento, formulários de dados em Detalhes (tabela acima).
 - Resolver é um link para o formulário, que existe uma só vez na aba Atendimento.
 - Faixa de confirmação acima das abas; solicitante sem barra fixa.
-- Barra fixa só no celular; no desktop o botão fica inline.
+- Barra de ação fixa só no celular, acima da barra de abas do rodapé; no desktop o botão fica inline.
+- Abas como barra de botões no rodapé do celular (pedido do dono do pedido, 2026-12-08) e abas comuns no desktop.
 - Cor de urgência só em chamado aberto.
 - Um só plano, com as fases 1 e 2 como grupos de tarefas; a execução para no fim da fase 1 para o dono do pedido ver as capturas antes da fase 2.
