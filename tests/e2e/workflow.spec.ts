@@ -214,7 +214,10 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
     primaryAction.boundingBox(),
   ]);
   expect(descriptionBox!.y).toBeLessThan(actionBox!.y);
-  await page.getByRole('link', { name: 'Detalhes', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: 'Detalhes', exact: true })
+    .click();
   await expect(ticketContext).toBeAttached();
   await page.locator('summary').filter({ hasText: 'Classificação técnica' }).click();
   await page
@@ -299,7 +302,10 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await page.getByRole('button', { name: 'Iniciar atendimento' }).click();
   await expect(page.getByText('Em atendimento', { exact: true })).toBeVisible();
   await expect(page.locator('.assignee-name')).toHaveText('Bruno Técnico');
-  await page.getByRole('link', { name: 'Detalhes', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: 'Detalhes', exact: true })
+    .click();
   await expect(page.locator('.ticket-facts')).toContainText('Ana Financeiro');
   await expect(page.locator('.page-heading .eyebrow')).toContainText('ATENDIMENTO RÁPIDO');
   await logout(page);
@@ -319,7 +325,10 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
     fullPage: true,
   });
   await page.getByRole('button', { name: 'Iniciar atendimento', exact: true }).click();
-  await page.getByRole('link', { name: 'Detalhes', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: 'Detalhes', exact: true })
+    .click();
   await expect(page.locator('.ticket-facts')).toContainText('João - Reposição');
   await expect(page.locator('.ticket-facts')).toContainText('E2E Belém');
   await expect(page.locator('.ticket-facts')).toContainText('Registrado por');
@@ -342,7 +351,10 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await page.goto(ticketUrl);
   await expect(page.getByRole('heading', { name: 'Não encontramos este registro.' })).toBeVisible();
   await page.goto(electricUrl);
-  await page.getByRole('link', { name: 'Detalhes', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: 'Detalhes', exact: true })
+    .click();
   await expect(page.getByText('Elétrica', { exact: true }).first()).toBeVisible();
   await page
     .getByRole('navigation', { name: 'Seções do chamado', exact: true })

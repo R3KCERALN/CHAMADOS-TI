@@ -129,10 +129,24 @@ test('chamado da Frota sem veículo avisa quem pode corrigir e o administrador v
   await login(page, fleetTech);
   await page.goto(`${withoutVehicleUrl}?aba=detalhes`);
   await expect(page.getByText('Informe o veículo', { exact: true })).toBeVisible();
+  await page.goto(`${withoutVehicleUrl}?aba=atendimento`);
+  await expect(page.locator('.description')).toBeVisible();
+  await expect(page.locator('.description')).toHaveText(
+    'Revisão do pátio pedida pela TI por engano.',
+  );
   await expect(page.getByText(/^Veículo:/)).toHaveCount(0);
   await logout(page);
   await login(page, f.employee);
-  await page.goto(withoutVehicleUrl);
+  await page.goto(`${withoutVehicleUrl}?aba=detalhes`);
+  await expect(page.locator('.description')).toBeVisible();
+  await expect(page.locator('.description')).toHaveText(
+    'Revisão do pátio pedida pela TI por engano.',
+  );
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+      .locator('[aria-current="page"]'),
+  ).toContainText('Atendimento');
   await expect(page.getByText('Informe o veículo')).toHaveCount(0);
   await logout(page);
   await login(page, f.admin);

@@ -157,13 +157,28 @@ test('paginação conserva a aba normalizada e o outro contador; ação conserva
 test('solicitante: duas abas, contexto e responsável no fim de Atendimento, sem dados de Detalhes no HTML', async ({
   page,
 }) => {
+  const detailsTexts = [
+    'Classificação técnica',
+    'Salvar classificação',
+    'Corrigir localização',
+    'Materiais usados',
+  ];
+  await login(page, f.tech);
+  const technicianHtml = await (await page.request.get(url('?aba=detalhes'))).text();
+  expect(technicianHtml).toContain(description.trim());
+  for (const text of detailsTexts) expect(technicianHtml).toContain(text);
+  await page.getByRole('button', { name: 'Sair', exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
   await login(page, f.employee);
   await page.goto(url('?aba=detalhes'));
   await atendimento(page);
   await expect(nav(page).getByRole('link')).toHaveCount(2);
   await expect(nav(page).getByRole('link', { name: 'Detalhes', exact: true })).toHaveCount(0);
   const html = await (await page.request.get(url('?aba=detalhes'))).text();
-  expect(html).not.toContain('Classificação técnica');
+  expect(html).toContain(description.trim());
+  for (const text of detailsTexts) expect(html).not.toContain(text);
+  await expect(page.locator('form:has(input[name="intent"][value="location"])')).toHaveCount(0);
+  await expect(page.locator('summary').filter({ hasText: 'Localização' })).toHaveCount(0);
   // Next serializes the requested URL even when it renders the fallback tab.
   expect(html).not.toMatch(/<a\b[^>]*href="[^"]*aba=detalhes[^"]*"/);
   await expect(page.locator('.ticket-context')).toContainText(companyName);
@@ -270,6 +285,8 @@ for (const width of [390, 1440]) {
         const last = (await lastBlock.boundingBox())!;
         expect(last.y + last.height).toBeLessThanOrEqual((await nav(page).boundingBox())!.y);
         if (aba === 'atendimento') {
+          await page.evaluate(() => window.scrollTo(0, 0));
+          expect(await page.evaluate(() => window.scrollY)).toBe(0);
           await page.getByLabel('Adicionar comentário').focus();
           const field = (await page.getByLabel('Adicionar comentário').boundingBox())!;
           expect(field.y + field.height).toBeLessThanOrEqual((await nav(page).boundingBox())!.y);
