@@ -99,7 +99,7 @@ test('fila, contadores e detalhes atualizam sem reload, preservando filtros e ra
   });
   await expect(comment).toHaveValue('Rascunho que precisa permanecer');
   await comment.fill('');
-  await page.goto(`/chamados/${ticket.id}`);
+  await page.goto(`/chamados/${ticket.id}?aba=historico`);
   await service.setSupport(tech, ticket.id, tech2, true);
   await expect(page.locator('.timeline').getByText('Técnico de apoio adicionado')).toBeVisible({
     timeout: 15000,

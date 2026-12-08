@@ -103,6 +103,10 @@ test('confirmação dupla: o solicitante recusa, o técnico resolve de novo e o 
   await send.click();
   await expect(banner).toHaveCount(0);
   await expect(page.locator('.status').filter({ hasText: /^Em atendimento$/ })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: /^Histórico/ })
+    .click();
   const history = page.locator('.timeline');
   await expect(history.getByText('Solicitante informou que continua com problema')).toBeVisible();
   await expect(history.getByText('A impressora continua travando.')).toBeVisible();
@@ -120,6 +124,10 @@ test('confirmação dupla: o solicitante recusa, o técnico resolve de novo e o 
   await page.getByRole('button', { name: 'Resolveu', exact: true }).click();
   await expect(banner).toHaveCount(0);
   await expect(page.locator('.status').filter({ hasText: 'Resolvido, confirmado' })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: /^Histórico/ })
+    .click();
   await expect(page.locator('.timeline')).toContainText('Confirmado pelo solicitante');
   await logout(page);
 });

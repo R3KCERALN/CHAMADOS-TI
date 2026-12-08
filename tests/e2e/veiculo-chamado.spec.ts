@@ -106,20 +106,28 @@ test('abertura: campo Veículo só aparece na Frota, é obrigatório e o detalhe
   await logout(page);
   // O técnico da Frota corrige o veículo e a linha do tempo registra a troca.
   await login(page, fleetTech);
-  await page.goto(`/chamados/${ticket.id}`);
+  await page.goto(`/chamados/${ticket.id}?aba=detalhes`);
   await page.getByLabel('Veículo', { exact: true }).fill('EMP03');
   await page.getByRole('button', { name: 'Salvar veículo' }).click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Atualização registrada' }),
   ).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: /^Histórico/ })
+    .click();
   await expect(page.getByText('Veículo alterado de ABC1D23 para EMP03')).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: /^Atendimento/ })
+    .click();
   await expect(page.getByText('Veículo: EMP03 · Empilhadeira do galpão')).toBeVisible();
 });
 test('chamado da Frota sem veículo avisa quem pode corrigir e o administrador vê as quatro equipes', async ({
   page,
 }) => {
   await login(page, fleetTech);
-  await page.goto(withoutVehicleUrl);
+  await page.goto(`${withoutVehicleUrl}?aba=detalhes`);
   await expect(page.getByText('Informe o veículo', { exact: true })).toBeVisible();
   await expect(page.getByText(/^Veículo:/)).toHaveCount(0);
   await logout(page);

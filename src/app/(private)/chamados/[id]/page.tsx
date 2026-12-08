@@ -11,9 +11,7 @@ import { db } from '@/lib/db';
 import { locationOptions } from '@/lib/organization-service';
 import { vehicleOptions, vehicleLabel } from '@/lib/vehicle-service';
 import { AppError } from '@/lib/errors';
-import { Status } from '@/components/tickets';
 import { confirmationDaysLeft, needsRequesterConfirmation } from '@/lib/confirmation';
-import { formatDate, ticketNumber } from '@/lib/labels';
 import { ConfirmationBanner } from '@/components/ticket-detail/confirmation-banner';
 import { DescriptionPanel } from '@/components/ticket-detail/description-panel';
 import { PrimaryActions } from '@/components/ticket-detail/primary-actions';
@@ -22,6 +20,10 @@ import { HistoryPanel } from '@/components/ticket-detail/history-panel';
 import { ContextPanel } from '@/components/ticket-detail/context-panel';
 import { DataFormsPanel } from '@/components/ticket-detail/data-forms-panel';
 import { TeamPanel } from '@/components/ticket-detail/team-panel';
+import { TicketHeader } from '@/components/ticket-detail/header';
+import { TabsNav } from '@/components/ticket-detail/tabs-nav';
+import { parseTicketTab, ticketTabs } from '@/lib/ticket-tabs';
+import { organizationLabels } from '@/lib/organization-labels';
 // Vehicle ids are stored in the event metadata; the codes come from one batched lookup.
 function vehicleIdsOf(metadata: unknown) {
   if (!metadata || typeof metadata !== 'object') return [];
@@ -34,13 +36,19 @@ export default async function TicketPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ criado?: string; eventos?: string; comentarios?: string }>;
+  searchParams: Promise<{
+    criado?: string;
+    eventos?: string;
+    comentarios?: string;
+    aba?: string | string[];
+  }>;
 }) {
   const user = await requireUser();
   if (user.role === 'GESTOR') redirect('/gestor');
   const revision = await operationalRevision(user.id);
   const { id } = await params;
   const search = await searchParams;
+  const tab = parseTicketTab(search.aba, user.role);
   const eventsPage = Math.max(1, Number(search.eventos) || 1),
     commentsPage = Math.max(1, Number(search.comentarios) || 1);
   const ticket = await getTicket(user.id, id, eventsPage, commentsPage).catch((error) => {
@@ -48,37 +56,38 @@ export default async function TicketPage({
     throw error;
   });
   const tech = ['TI', 'ADMIN'].includes(user.role);
-  const companies = tech ? await locationOptions(user.id) : [];
+  const companies = tech && tab === 'detalhes' ? await locationOptions(user.id) : [];
   const manage = user.role === 'ADMIN' || (user.role === 'TI' && ticket.assigneeId === user.id);
   const editable = manage && !!ticket.assigneeId && ticket.status !== 'RESOLVIDO';
   // Only the ticket's team (or an ADMIN) can claim; a support technician of the other team cannot.
   const canClaim = user.role === 'ADMIN' || (user.role === 'TI' && user.teamId === ticket.teamId);
-  const [technicians, supportCandidates] = editable
-    ? await Promise.all([
-        // Principal: an ADMIN or a technician of the ticket's team.
-        db.user.findMany({
-          where: {
-            organizationId: user.organizationId,
-            active: true,
-            id: { not: ticket.assigneeId! },
-            OR: [{ role: 'ADMIN' }, { role: 'TI', teamId: ticket.teamId }],
-          },
-          select: { id: true, name: true },
-          orderBy: { name: 'asc' },
-        }),
-        // Support: any active technician of the organization, from either team.
-        db.user.findMany({
-          where: {
-            organizationId: user.organizationId,
-            role: 'TI',
-            active: true,
-            id: { not: ticket.assigneeId! },
-          },
-          select: { id: true, name: true, team: { select: { name: true } } },
-          orderBy: { name: 'asc' },
-        }),
-      ])
-    : [[], []];
+  const [technicians, supportCandidates] =
+    editable && tab === 'atendimento'
+      ? await Promise.all([
+          // Principal: an ADMIN or a technician of the ticket's team.
+          db.user.findMany({
+            where: {
+              organizationId: user.organizationId,
+              active: true,
+              id: { not: ticket.assigneeId! },
+              OR: [{ role: 'ADMIN' }, { role: 'TI', teamId: ticket.teamId }],
+            },
+            select: { id: true, name: true },
+            orderBy: { name: 'asc' },
+          }),
+          // Support: any active technician of the organization, from either team.
+          db.user.findMany({
+            where: {
+              organizationId: user.organizationId,
+              role: 'TI',
+              active: true,
+              id: { not: ticket.assigneeId! },
+            },
+            select: { id: true, name: true, team: { select: { name: true } } },
+            orderBy: { name: 'asc' },
+          }),
+        ])
+      : [[], []];
   const available = supportCandidates.filter(
     (t) => !ticket.participants.some((p) => p.userId === t.id),
   );
@@ -100,10 +109,13 @@ export default async function TicketPage({
   });
   const daysLeft = ticket.confirmationDueAt ? confirmationDaysLeft(ticket.confirmationDueAt) : 1;
   // Also for the requester: the timeline shows the team move by name.
-  const teams = await db.team.findMany({
-    where: { organizationId: user.organizationId },
-    select: { id: true, name: true, active: true },
-  });
+  const teams =
+    tab !== 'detalhes'
+      ? await db.team.findMany({
+          where: { organizationId: user.organizationId },
+          select: { id: true, name: true, active: true },
+        })
+      : [];
   const teamNames = new Map(teams.map((t) => [t.id, t.name]));
   // The principal or an ADMIN can send an unresolved ticket to the other (active) team.
   const moveTargets =
@@ -113,16 +125,17 @@ export default async function TicketPage({
   const isFleet = ticket.team.key === 'FROTA';
   // Whoever can reclassify can also fix the vehicle, while the ticket is not resolved.
   const canSetVehicle = tech && isFleet && ticket.status !== 'RESOLVIDO';
-  const vehicleChoices = canSetVehicle
-    ? [
-        ...(await vehicleOptions(user.id)),
-        // The current vehicle stays visible and selectable even after it was deactivated.
-        ...(ticket.vehicle && !ticket.vehicle.active ? [ticket.vehicle] : []),
-      ].map((v) => ({ id: v.id, code: v.code, label: vehicleLabel(v) }))
-    : [];
+  const vehicleChoices =
+    canSetVehicle && tab === 'detalhes'
+      ? [
+          ...(await vehicleOptions(user.id)),
+          // The current vehicle stays visible and selectable even after it was deactivated.
+          ...(ticket.vehicle && !ticket.vehicle.active ? [ticket.vehicle] : []),
+        ].map((v) => ({ id: v.id, code: v.code, label: vehicleLabel(v) }))
+      : [];
   const eventVehicleIds = [...new Set(ticket.events.flatMap((e) => vehicleIdsOf(e.metadata)))];
   const vehicleCodes = new Map(
-    (eventVehicleIds.length
+    (tab === 'historico' && eventVehicleIds.length
       ? await db.vehicle.findMany({
           where: { organizationId: user.organizationId, id: { in: eventVehicleIds } },
           select: { id: true, code: true },
@@ -130,79 +143,111 @@ export default async function TicketPage({
       : []
     ).map((v) => [v.id, v.code]),
   );
-  const categories = tech
-    ? await db.category.findMany({
-        where: {
-          organizationId: user.organizationId,
-          teamId: ticket.teamId,
-          OR: [{ active: true }, ...(ticket.categoryId ? [{ id: ticket.categoryId }] : [])],
-        },
-        orderBy: { name: 'asc' },
-      })
-    : [];
+  const categories =
+    tech && tab === 'detalhes'
+      ? await db.category.findMany({
+          where: {
+            organizationId: user.organizationId,
+            teamId: ticket.teamId,
+            OR: [{ active: true }, ...(ticket.categoryId ? [{ id: ticket.categoryId }] : [])],
+          },
+          orderBy: { name: 'asc' },
+        })
+      : [];
+  const contextPanel = (
+    <ContextPanel
+      company={
+        ticket.company
+          ? { displayName: ticket.company.displayName, cnpj: ticket.company.cnpj }
+          : null
+      }
+      unit={ticket.unit ? { name: ticket.unit.name } : null}
+      teamName={ticket.team.name}
+      openedByName={ticket.openedByUser?.name ?? null}
+      requesterName={ticket.requesterName}
+      requesterId={ticket.requesterId}
+      departmentName={ticket.department?.name ?? null}
+    />
+  );
+  const teamPanel = (
+    <TeamPanel
+      id={id}
+      assigneeName={ticket.assignee?.name ?? null}
+      startedAt={ticket.startedAt}
+      participants={ticket.participants.map(({ userId, user: { name, active } }) => ({
+        userId,
+        user: { name, active },
+      }))}
+      editable={editable}
+      available={available}
+    />
+  );
   return (
-    <>
+    <div className="ticket-detail-page">
       <LiveUpdates initialRevision={revision} intervalMs={LIVE_POLL_MS} />
       <Link href="/chamados" className="back-link">
         <ArrowLeft size={17} />
         Voltar aos chamados
       </Link>
-      <div className="page-heading">
-        <div>
-          <span className="eyebrow">
-            {ticketNumber(ticket.number)} <span className="separator">/</span>{' '}
-            {ticket.origin === 'ATENDIMENTO_RAPIDO' ? 'ATENDIMENTO RÁPIDO' : 'CHAMADO'}{' '}
-            <span className="separator">/</span> EQUIPE {ticket.team.name.toUpperCase()}
-          </span>
-          <h1>Detalhes do atendimento</h1>
-          <p>Aberto em {formatDate(ticket.createdAt)}</p>
-        </div>
-        <Status status={ticket.status} confirmation={ticket.confirmationStatus} />
-      </div>
+      <TicketHeader ticket={ticket} />
       {created && (
         <p className="notice success" role="status">
           Chamado registrado com sucesso. Você pode acompanhar cada etapa aqui.
         </p>
       )}
       {awaitingMe && <ConfirmationBanner id={id} daysLeft={daysLeft} />}
-      <div className="detail-grid">
-        <div className="detail-main">
-          <DescriptionPanel
-            impact={ticket.impact}
-            vehicleLabel={ticket.vehicle ? vehicleLabel(ticket.vehicle) : null}
-            vehicleActive={ticket.vehicle?.active ?? null}
-            description={ticket.description}
-            waitingReason={ticket.waitingReason}
-            waitingNote={ticket.waitingNote}
-            resolvedAt={ticket.resolvedAt}
-            showConfirmationDeadline={pending && !awaitingMe && tech && !!ticket.confirmationDueAt}
-            confirmationDueAt={ticket.confirmationDueAt}
-          />
-          {tech && ((ticket.status === 'NOVO' && canClaim) || editable) && (
-            <PrimaryActions
-              id={id}
-              status={ticket.status}
-              canClaim={canClaim}
-              editable={editable}
-              complexity={ticket.complexity}
-              willConfirm={willConfirm}
-              technicians={technicians}
-              moveTargets={moveTargets.map(({ id, name }) => ({ id, name }))}
-              isFleet={isFleet}
+      <TabsNav ticketId={id} active={tab} tabs={ticketTabs(user.role)} counts={ticket._count} />
+      <div className="ticket-tab-content">
+        {tab === 'atendimento' && (
+          <>
+            <DescriptionPanel
+              impact={ticket.impact}
+              vehicleLabel={ticket.vehicle ? vehicleLabel(ticket.vehicle) : null}
+              vehicleActive={ticket.vehicle?.active ?? null}
+              description={ticket.description}
+              waitingReason={ticket.waitingReason}
+              waitingNote={ticket.waitingNote}
+              resolvedAt={ticket.resolvedAt}
+              showConfirmationDeadline={
+                pending && !awaitingMe && tech && !!ticket.confirmationDueAt
+              }
+              confirmationDueAt={ticket.confirmationDueAt}
             />
-          )}
-          <CommentsPanel
-            id={id}
-            comments={ticket.comments.map(({ id, author, createdAt, content }) => ({
-              id,
-              author,
-              createdAt,
-              content,
-            }))}
-            total={ticket._count.comments}
-            search={search}
-            commentsPage={commentsPage}
-          />
+            {tech && ((ticket.status === 'NOVO' && canClaim) || editable) && (
+              <PrimaryActions
+                id={id}
+                status={ticket.status}
+                canClaim={canClaim}
+                editable={editable}
+                complexity={ticket.complexity}
+                willConfirm={willConfirm}
+                technicians={technicians}
+                moveTargets={moveTargets.map(({ id, name }) => ({ id, name }))}
+                isFleet={isFleet}
+              />
+            )}
+            {tech && teamPanel}
+            <CommentsPanel
+              id={id}
+              comments={ticket.comments.map(({ id, author, createdAt, content }) => ({
+                id,
+                author,
+                createdAt,
+                content,
+              }))}
+              total={ticket._count.comments}
+              search={{ ...search, aba: tab }}
+              commentsPage={commentsPage}
+            />
+            {!tech && (
+              <>
+                {contextPanel}
+                {teamPanel}
+              </>
+            )}
+          </>
+        )}
+        {tab === 'historico' && (
           <HistoryPanel
             id={id}
             events={ticket.events.map(
@@ -241,31 +286,20 @@ export default async function TicketPage({
             origin={ticket.origin}
             teamNames={teamNames}
             vehicleCodes={vehicleCodes}
-            search={search}
+            search={{ ...search, aba: tab }}
             eventsPage={eventsPage}
             total={ticket._count.events}
           />
-        </div>
-        <aside className="detail-aside">
-          <ContextPanel
-            company={
-              ticket.company
-                ? { displayName: ticket.company.displayName, cnpj: ticket.company.cnpj }
-                : null
-            }
-            unit={ticket.unit ? { name: ticket.unit.name } : null}
-            teamName={ticket.team.name}
-            openedByName={ticket.openedByUser?.name ?? null}
-            requesterName={ticket.requesterName}
-            requesterId={ticket.requesterId}
-            departmentName={ticket.department?.name ?? null}
-          />
-          {tech && (
+        )}
+        {tab === 'detalhes' && tech && (
+          <>
+            {contextPanel}
             <DataFormsPanel
               id={id}
               companyId={ticket.companyId}
               unitId={ticket.unitId}
               companies={companies}
+              locationLabel={`${ticket.company?.displayName || organizationLabels.noCompany}${ticket.unit ? ` · ${ticket.unit.name}` : ''}`}
               showVehicleSection={
                 isFleet && (canSetVehicle || (!ticket.vehicle && ticket.status !== 'RESOLVIDO'))
               }
@@ -277,22 +311,10 @@ export default async function TicketPage({
               complexity={ticket.complexity}
               categories={categories.map(({ id, name, active }) => ({ id, name, active }))}
             />
-          )}
-          <TeamPanel
-            id={id}
-            assigneeName={ticket.assignee?.name ?? null}
-            startedAt={ticket.startedAt}
-            participants={ticket.participants.map(({ userId, user: { name, active } }) => ({
-              userId,
-              user: { name, active },
-            }))}
-            editable={editable}
-            available={available}
-          />
-          <p className="aside-note">Cada atualização fica registrada no histórico deste chamado.</p>
-        </aside>
+            <TicketMaterials actorId={user.id} ticketId={id} />
+          </>
+        )}
       </div>
-      {tech && <TicketMaterials actorId={user.id} ticketId={id} />}
-    </>
+    </div>
   );
 }

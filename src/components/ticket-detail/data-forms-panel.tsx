@@ -12,6 +12,7 @@ export function DataFormsPanel({
   companyId,
   unitId,
   companies,
+  locationLabel,
   showVehicleSection,
   showVehicleNotice,
   canSetVehicle,
@@ -25,6 +26,7 @@ export function DataFormsPanel({
   companyId: string | null;
   unitId: string | null;
   companies: LocationCompany[];
+  locationLabel: string;
   showVehicleSection: boolean;
   showVehicleNotice: boolean;
   canSetVehicle: boolean;
@@ -36,20 +38,25 @@ export function DataFormsPanel({
 }) {
   return (
     <section className="panel padded">
-      <h2>Localização</h2>
-      <ActionForm action={ticketAction}>
-        <input type="hidden" name="ticketId" value={id} />
-        <input type="hidden" name="intent" value="location" />
-        {/* Key the fields, not the form: refreshed values replace stale ones and the
+      <details className="ticket-data-details">
+        <summary>
+          <h2>Localização</h2>
+          <span>{locationLabel}</span>
+        </summary>
+        <ActionForm action={ticketAction}>
+          <input type="hidden" name="ticketId" value={id} />
+          <input type="hidden" name="intent" value="location" />
+          {/* Key the fields, not the form: refreshed values replace stale ones and the
                     form keeps its success message. */}
-        <LocationFields
-          key={`location-${companyId}-${unitId}`}
-          companies={companies}
-          initialCompanyId={companyId}
-          initialUnitId={unitId}
-        />
-        <Submit className="button secondary">Corrigir localização</Submit>
-      </ActionForm>
+          <LocationFields
+            key={`location-${companyId}-${unitId}`}
+            companies={companies}
+            initialCompanyId={companyId}
+            initialUnitId={unitId}
+          />
+          <Submit className="button secondary">Corrigir localização</Submit>
+        </ActionForm>
+      </details>
       {showVehicleSection && (
         <>
           <h2>Veículo</h2>
@@ -69,49 +76,57 @@ export function DataFormsPanel({
           )}
         </>
       )}
-      <h2>Classificação técnica</h2>
-      <p className="muted small">Opcional. Não altera o impacto informado pelo solicitante.</p>
-      <ActionForm action={ticketAction}>
-        <Hidden id={id} intent="classify" />
-        <Fragment key={`classify-${categoryId}-${complexity}`}>
-          <div className="field">
-            <label htmlFor="technical-category">Categoria técnica</label>
-            <select
-              id="technical-category"
-              name="categoryId"
-              defaultValue={categoryId || ''}
-              aria-describedby="categoryId-error"
-            >
-              <option value="">Sem categoria</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                  {!c.active ? ' (inativa)' : ''}
-                </option>
-              ))}
-            </select>
-            <FieldError name="categoryId" id="categoryId-error" />
-          </div>
-          <div className="field">
-            <label htmlFor="technical-complexity">Complexidade operacional</label>
-            <select
-              id="technical-complexity"
-              name="complexity"
-              defaultValue={complexity || ''}
-              aria-describedby="complexity-error"
-            >
-              <option value="">Não classificada</option>
-              {Object.entries(complexityLabels).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <FieldError name="complexity" id="complexity-error" />
-          </div>
-        </Fragment>
-        <Submit className="button secondary">Salvar classificação</Submit>
-      </ActionForm>
+      <details className="ticket-data-details">
+        <summary>
+          <h2>Classificação técnica</h2>
+          <span>
+            {categories.find((c) => c.id === categoryId)?.name || 'Sem categoria'} ·{' '}
+            {complexity ? complexityLabels[complexity] : 'Não classificada'}
+          </span>
+        </summary>
+        <p className="muted small">Opcional. Não altera o impacto informado pelo solicitante.</p>
+        <ActionForm action={ticketAction}>
+          <Hidden id={id} intent="classify" />
+          <Fragment key={`classify-${categoryId}-${complexity}`}>
+            <div className="field">
+              <label htmlFor="technical-category">Categoria técnica</label>
+              <select
+                id="technical-category"
+                name="categoryId"
+                defaultValue={categoryId || ''}
+                aria-describedby="categoryId-error"
+              >
+                <option value="">Sem categoria</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                    {!c.active ? ' (inativa)' : ''}
+                  </option>
+                ))}
+              </select>
+              <FieldError name="categoryId" id="categoryId-error" />
+            </div>
+            <div className="field">
+              <label htmlFor="technical-complexity">Complexidade operacional</label>
+              <select
+                id="technical-complexity"
+                name="complexity"
+                defaultValue={complexity || ''}
+                aria-describedby="complexity-error"
+              >
+                <option value="">Não classificada</option>
+                {Object.entries(complexityLabels).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <FieldError name="complexity" id="complexity-error" />
+            </div>
+          </Fragment>
+          <Submit className="button secondary">Salvar classificação</Submit>
+        </ActionForm>
+      </details>
     </section>
   );
 }

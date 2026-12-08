@@ -109,7 +109,7 @@ test('estoque no celular: pegar ferramenta, usar material no chamado e fora dele
   await noOverflow(page);
   await toolCard.getByRole('button', { name: 'Devolvi', exact: true }).click();
   await expect(toolCard).toContainText('Guardada');
-  await page.goto(`/chamados/${ticketId}`);
+  await page.goto(`/chamados/${ticketId}?aba=detalhes`);
   const materials = page.getByRole('region', { name: 'Materiais usados' });
   await materials
     .getByLabel('Material', { exact: true })
@@ -131,7 +131,9 @@ test('estoque no celular: pegar ferramenta, usar material no chamado e fora dele
     buffer: Buffer.from('arquivo de teste sem imagem'),
   });
   await page.getByRole('button', { name: 'Registrar uso', exact: true }).click();
-  await expect(page.locator('form').getByRole('alert')).toHaveText('Envie uma imagem JPEG, PNG ou WebP.');
+  await expect(page.locator('form').getByRole('alert')).toHaveText(
+    'Envie uma imagem JPEG, PNG ou WebP.',
+  );
   await expect(page.getByRole('button', { name: 'Registrar uso', exact: true })).toBeEnabled();
   await page.getByLabel('Foto da autorização').setInputFiles({
     name: 'autorizacao.png',

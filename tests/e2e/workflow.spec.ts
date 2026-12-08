@@ -208,20 +208,29 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   const ticketContext = page.locator('.ticket-context');
   await expect(description).toBeVisible();
   await expect(primaryAction).toBeVisible();
-  await expect(ticketContext).toBeAttached();
-  const [descriptionBox, actionBox, contextBox] = await Promise.all([
+  await expect(ticketContext).toHaveCount(0);
+  const [descriptionBox, actionBox] = await Promise.all([
     description.boundingBox(),
     primaryAction.boundingBox(),
-    ticketContext.boundingBox(),
   ]);
   expect(descriptionBox!.y).toBeLessThan(actionBox!.y);
-  expect(actionBox!.y).toBeLessThan(contextBox!.y);
+  await page.getByRole('link', { name: 'Detalhes', exact: true }).click();
+  await expect(ticketContext).toBeAttached();
+  await page.locator('summary').filter({ hasText: 'Classificação técnica' }).click();
   await page
     .getByLabel('Categoria técnica', { exact: true })
     .selectOption({ label: 'E2E Rede / Internet' });
   await page.getByLabel('Complexidade operacional').selectOption('ALTA');
   await page.getByRole('button', { name: 'Salvar classificação' }).click();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: /^Histórico/ })
+    .click();
   await expect(page.locator('.timeline')).toContainText('Categoria técnica alterada');
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: /^Atendimento/ })
+    .click();
   await page.getByRole('button', { name: 'Assumir chamado' }).click();
   await expect(page.getByText('Em atendimento', { exact: true })).toBeVisible();
   await page
@@ -255,11 +264,19 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await login(page, 'ana.financeiro', finalPassword);
   await page.goto(ticketUrl);
   await expect(page.getByText('Resolvido, aguardando confirmação', { exact: true })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: /^Histórico/ })
+    .click();
   await expect(page.locator('.timeline')).toContainText('Atendimento iniciado');
   await expect(page.locator('.timeline')).toContainText('Técnico de apoio adicionado');
   await expect(page.locator('.timeline')).toContainText('Colocado em espera');
   await expect(page.locator('.timeline')).toContainText('Atendimento retomado');
   await expect(page.locator('.timeline')).toContainText('Chamado resolvido');
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: /^Atendimento/ })
+    .click();
   await expect(page.locator('.comment')).toContainText('Identificamos uma falha');
   await expect(page.getByRole('button', { name: 'Assumir chamado' })).toHaveCount(0);
   await logout(page);
@@ -282,6 +299,7 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await page.getByRole('button', { name: 'Iniciar atendimento' }).click();
   await expect(page.getByText('Em atendimento', { exact: true })).toBeVisible();
   await expect(page.locator('.assignee-name')).toHaveText('Bruno Técnico');
+  await page.getByRole('link', { name: 'Detalhes', exact: true }).click();
   await expect(page.locator('.ticket-facts')).toContainText('Ana Financeiro');
   await expect(page.locator('.page-heading .eyebrow')).toContainText('ATENDIMENTO RÁPIDO');
   await logout(page);
@@ -301,9 +319,14 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
     fullPage: true,
   });
   await page.getByRole('button', { name: 'Iniciar atendimento', exact: true }).click();
+  await page.getByRole('link', { name: 'Detalhes', exact: true }).click();
   await expect(page.locator('.ticket-facts')).toContainText('João - Reposição');
   await expect(page.locator('.ticket-facts')).toContainText('E2E Belém');
   await expect(page.locator('.ticket-facts')).toContainText('Registrado por');
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: /^Histórico/ })
+    .click();
   await expect(page.locator('.timeline')).toContainText(
     'Atendimento rápido registrado por Bruno Técnico',
   );
@@ -319,7 +342,12 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await page.goto(ticketUrl);
   await expect(page.getByRole('heading', { name: 'Não encontramos este registro.' })).toBeVisible();
   await page.goto(electricUrl);
+  await page.getByRole('link', { name: 'Detalhes', exact: true }).click();
   await expect(page.getByText('Elétrica', { exact: true }).first()).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: /^Atendimento/ })
+    .click();
   await page.getByRole('button', { name: 'Assumir chamado' }).click();
   await expect(page.getByText('Em atendimento', { exact: true })).toBeVisible();
   await page
@@ -330,7 +358,9 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await logout(page);
   await login(page, 'bruno.ti', finalPassword);
   await page.goto(electricUrl);
-  await expect(page.getByText('Tomada da bancada do financeiro')).toBeVisible();
+  await expect(
+    page.locator('.description').filter({ hasText: 'Tomada da bancada do financeiro' }),
+  ).toBeVisible();
   await expect(page.locator('.assignee-name')).toHaveText('Eduardo Eletricista');
   await expect(page.getByRole('button', { name: 'Assumir chamado' })).toHaveCount(0);
   await page.goto('/chamados?filtro=apoio');
