@@ -10,8 +10,7 @@ export function DescriptionPanel({
   waitingReason,
   waitingNote,
   resolvedAt,
-  showConfirmationDeadline,
-  confirmationDueAt,
+  confirmationDeadline,
 }: {
   impact: Impact;
   vehicleLabel: string | null;
@@ -20,8 +19,7 @@ export function DescriptionPanel({
   waitingReason: WaitingReason | null;
   waitingNote: string | null;
   resolvedAt: Date | null;
-  showConfirmationDeadline: boolean;
-  confirmationDueAt: Date | null;
+  confirmationDeadline: Date | null;
 }) {
   return (
     <section className="panel padded">
@@ -55,7 +53,7 @@ export function DescriptionPanel({
         <p className="resolved-note">
           <CheckCircle2 size={18} />
           Resolvido em {formatDate(resolvedAt)}
-          {showConfirmationDeadline && <> · confirmação até {formatDate(confirmationDueAt!)}</>}
+          {confirmationDeadline && <> · confirmação até {formatDate(confirmationDeadline)}</>}
         </p>
       )}
     </section>

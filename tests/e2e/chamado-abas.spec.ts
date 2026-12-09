@@ -239,6 +239,12 @@ test('confirmação acima das abas e urgência resolvida sem tingimento', async 
       ),
     ).toBe(true);
     await expect(page.locator('.ticket-header [data-tinted="true"]')).toHaveCount(0);
+    await page.getByText('Continua com problema', { exact: true }).click();
+    const reason = page.getByLabel('O que continua errado?', { exact: true });
+    await expect(reason).toHaveAttribute('minlength', '3');
+    await expect(reason).toHaveAttribute('maxlength', '1000');
+    await reason.fill('ab');
+    expect(await reason.evaluate((el: HTMLTextAreaElement) => el.validity.tooShort)).toBe(true);
   }
 });
 

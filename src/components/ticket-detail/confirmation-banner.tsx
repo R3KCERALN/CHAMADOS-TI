@@ -24,6 +24,7 @@ export function ConfirmationBanner({ id, daysLeft }: { id: string; daysLeft: num
                 id="reject-reason"
                 name="reason"
                 rows={3}
+                minLength={3}
                 maxLength={1000}
                 required
                 aria-describedby="reason-error"

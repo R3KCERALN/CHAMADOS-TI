@@ -28,7 +28,7 @@ const titles: Record<string, string> = {
   APOIO_ADICIONADO: 'Você foi adicionado como apoio',
   EQUIPE_ALTERADA: 'Chamado recebido de outra equipe',
   COMENTARIO: 'Novo comentário',
-  RESOLVIDO: 'Chamado resolvido, confirme',
+  RESOLVIDO: 'Chamado resolvido',
   REABERTO: 'Chamado reaberto',
   CONFIRMACAO_LEMBRETE: 'Confirme o chamado resolvido',
 };
@@ -116,8 +116,12 @@ export async function dispatchPushBatch(sender: PushSender = send) {
           await finish('CANCELLED');
           return;
         }
+        const title =
+          event.type === 'RESOLVIDO' && ticket.confirmationStatus === 'PENDENTE'
+            ? 'Chamado resolvido, confirme'
+            : titles[event.type] || 'Chamado atualizado';
         payload = JSON.stringify({
-          title: `${ticketNumber(ticket.number)} · ${titles[event.type] || 'Chamado atualizado'}`,
+          title: `${ticketNumber(ticket.number)} · ${title}`,
           body: ticket.company?.displayName || 'Central de Suporte',
           url: `/notificacoes/${ticket.id}`,
           tag: event.id,

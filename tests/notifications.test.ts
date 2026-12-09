@@ -241,6 +241,54 @@ test('transferência, apoio, comentários e resolução usam destinatários corr
   });
   assert.deepEqual(await recipients(ticket.id, 'RESOLVIDO'), [employee]);
 });
+for (const scenario of ['pending', 'tech', 'admin', 'confirmed'] as const) {
+  test(`push de resolução usa a confirmação no despacho: ${scenario}`, async () => {
+    await makeDue();
+    while (await dispatchPushBatch(async () => {})) {
+      /* drain earlier fixtures */
+    }
+    const requester = scenario === 'tech' ? tech : scenario === 'admin' ? admin : employee;
+    const ticket = await service.createTicket(requester, {
+      description: 'Descrição confidencial da resolução',
+      impact: 'BAIXO',
+      companyId: company,
+      teamId: tiTeam,
+    });
+    await service.claimTicket(support, ticket.id);
+    await service.changeStatus(support, ticket.id, {
+      status: 'RESOLVIDO',
+      complexity: 'BAIXA',
+      note: 'Relatório confidencial da resolução.',
+    });
+    if (scenario === 'confirmed') await service.confirmResolution(employee, ticket.id);
+    const event = await db.ticketEvent.findFirstOrThrow({
+      where: { ticketId: ticket.id, type: 'RESOLVIDO' },
+    });
+    const sent: string[] = [];
+    await makeDue();
+    while (
+      await dispatchPushBatch(async (_, payload) => {
+        if (JSON.parse(payload).tag === event.id) sent.push(payload);
+      })
+    ) {
+      /* drain */
+    }
+    assert.equal(sent.length, 1);
+    const payload = JSON.parse(sent[0]);
+    assert.equal(
+      payload.title.split(' · ')[1],
+      scenario === 'pending' ? 'Chamado resolvido, confirme' : 'Chamado resolvido',
+    );
+    assert.deepEqual(Object.keys(payload).sort(), ['body', 'tag', 'title', 'url']);
+    assert.equal(payload.body, 'Filial Push');
+    assert.equal(payload.url, `/notificacoes/${ticket.id}`);
+    assert.ok(!sent[0].includes(ticket.description));
+    assert.ok(!sent[0].includes('Relatório confidencial'));
+    assert.ok(!sent[0].includes('Push FUNCIONARIO'));
+    assert.ok(!sent[0].includes('Push TI'));
+    assert.ok(!sent[0].includes('Push ADMIN'));
+  });
+}
 test('enfileiramento é idempotente por evento e dispositivo', async () => {
   const ticket = await open();
   const event = await db.ticketEvent.findFirstOrThrow({

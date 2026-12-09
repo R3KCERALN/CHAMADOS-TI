@@ -105,6 +105,7 @@ export default async function TicketPage({
     ticket.requesterId === user.id &&
     !!ticket.confirmationDueAt &&
     ticket.confirmationDueAt > renderedAt;
+  const confirmationDeadline = pending && !awaitingMe && tech ? ticket.confirmationDueAt : null;
   const willConfirm = needsRequesterConfirmation({
     requesterId: ticket.requesterId,
     requesterActive: ticket.requester?.active,
@@ -127,6 +128,7 @@ export default async function TicketPage({
       ? teams.filter((t) => t.active && t.id !== ticket.teamId)
       : [];
   const isFleet = ticket.team.key === 'FROTA';
+  const showVehicleNotice = !ticket.vehicle && ticket.status !== 'RESOLVIDO';
   // Whoever can reclassify can also fix the vehicle, while the ticket is not resolved.
   const canSetVehicle = tech && isFleet && ticket.status !== 'RESOLVIDO';
   const vehicleChoices =
@@ -213,10 +215,7 @@ export default async function TicketPage({
                 waitingReason={ticket.waitingReason}
                 waitingNote={ticket.waitingNote}
                 resolvedAt={ticket.resolvedAt}
-                showConfirmationDeadline={
-                  pending && !awaitingMe && tech && !!ticket.confirmationDueAt
-                }
-                confirmationDueAt={ticket.confirmationDueAt}
+                confirmationDeadline={confirmationDeadline}
               />
               {editable && (
                 <PrimaryActions
@@ -225,6 +224,7 @@ export default async function TicketPage({
                   editable={editable}
                   complexity={ticket.complexity}
                   willConfirm={willConfirm}
+                  needsVehicle={editable && isFleet && showVehicleNotice}
                 />
               )}
               {tech && (
@@ -326,7 +326,7 @@ export default async function TicketPage({
               showVehicleSection={
                 isFleet && (canSetVehicle || (!ticket.vehicle && ticket.status !== 'RESOLVIDO'))
               }
-              showVehicleNotice={!ticket.vehicle && ticket.status !== 'RESOLVIDO'}
+              showVehicleNotice={showVehicleNotice}
               canSetVehicle={canSetVehicle}
               vehicleId={ticket.vehicleId}
               vehicleChoices={vehicleChoices}
