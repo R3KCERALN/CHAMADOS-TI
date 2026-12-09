@@ -16,6 +16,11 @@ import { LocationFilter } from '@/components/location-fields';
 import { queryString, param, type SearchParams } from '@/lib/period';
 import { complexityLabels, impactLabels } from '@/lib/labels';
 import { teamOptions } from '@/lib/teams';
+import { countActiveFilters } from '@/lib/filter-query';
+import { organizationLabels as labels } from '@/lib/organization-labels';
+import { AutoApplyForm, UrlSyncedFields } from '@/components/filters/auto-apply-form';
+import { FilterDrawer } from '@/components/filters/filter-drawer';
+import { ActiveFilterChips } from '@/components/filters/active-filter-chips';
 export default async function TicketsPage({
   searchParams,
 }: {
@@ -75,9 +80,62 @@ export default async function TicketsPage({
       ]);
   const companies = employee ? [] : await locationOptions(user.id, false);
   const teams = user.role === 'ADMIN' ? await teamOptions(db, user.organizationId) : [];
-  const additionalFilterCount = Object.entries(fields).filter(
-    ([key, current]) => key !== 'q' && Boolean(current),
-  ).length;
+  const additionalFilterCount = countActiveFilters(fields, ['q']);
+  const filterValues: [string, string, string | undefined][] = [
+    ['teamId', 'Equipe', teams.find((team) => team.id === fields.teamId)?.name],
+    [
+      'companyId',
+      labels.company,
+      fields.companyId === 'none'
+        ? labels.noCompany
+        : companies.find((company) => company.id === fields.companyId)?.displayName,
+    ],
+    [
+      'unitId',
+      labels.unit,
+      fields.unitId === 'none'
+        ? labels.noUnit
+        : companies.flatMap((company) => company.units).find((unit) => unit.id === fields.unitId)
+            ?.name,
+    ],
+    [
+      'categoryId',
+      'Categoria',
+      fields.categoryId === 'none'
+        ? 'Sem categoria'
+        : options?.[0].find((category) => category.id === fields.categoryId)?.name,
+    ],
+    [
+      'departmentId',
+      'Setor',
+      options?.[1].find((department) => department.id === fields.departmentId)?.name,
+    ],
+    ['impact', 'Impacto', impactLabels[fields.impact as keyof typeof impactLabels]],
+    [
+      'complexity',
+      'Complexidade',
+      fields.complexity === 'none'
+        ? 'Não classificada'
+        : complexityLabels[fields.complexity as keyof typeof complexityLabels],
+    ],
+  ];
+  const chips = filterValues
+    .filter(([key]) => fields[key])
+    .map(([id, label, value]) => ({
+      id,
+      label: `${label}: ${value ?? fields[id]}`,
+      href: `/chamados?${queryString(params, { [id]: '', pagina: '' })}`,
+    }));
+  const clearQuery = queryString(params, {
+    companyId: '',
+    unitId: '',
+    categoryId: '',
+    departmentId: '',
+    impact: '',
+    complexity: '',
+    teamId: '',
+    pagina: '',
+  });
   return (
     <>
       <LiveUpdates initialRevision={revision} intervalMs={LIVE_POLL_MS} />
@@ -121,102 +179,104 @@ export default async function TicketsPage({
               </Link>
             ))}
           </nav>
-          <form className="panel queue-filters" method="get">
+          <AutoApplyForm className="panel auto-apply-form queue-filter-bar" path="/chamados">
             <input type="hidden" name="filtro" value={filter} />
-            <div className="field queue-search">
-              <label htmlFor="q">Buscar chamado</label>
-              <input
-                id="q"
-                name="q"
-                type="search"
-                maxLength={200}
-                placeholder="Número, solicitante ou descrição"
-                defaultValue={fields.q}
-              />
-            </div>
-            <details className="queue-more-filters" open={additionalFilterCount > 0}>
-              <summary>
-                Mais filtros
-                {additionalFilterCount > 0 && (
-                  <span className="filter-count">{additionalFilterCount} ativos</span>
-                )}
-              </summary>
-              <div className="filter-grid queue-more-content">
-                {user.role === 'ADMIN' && (
+            <UrlSyncedFields>
+              <div className="field queue-search">
+                <label htmlFor="q">Buscar chamado</label>
+                <input
+                  id="q"
+                  name="q"
+                  type="search"
+                  maxLength={200}
+                  placeholder="Número, solicitante ou descrição"
+                  defaultValue={fields.q}
+                />
+              </div>
+            </UrlSyncedFields>
+            <FilterDrawer
+              activeCount={additionalFilterCount}
+              resultCount={total}
+              resultLabel={{ one: 'chamado', many: 'chamados' }}
+              clearHref={`/chamados${clearQuery ? `?${clearQuery}` : ''}`}
+            >
+              <UrlSyncedFields>
+                <div className="drawer-filter-fields">
+                  {user.role === 'ADMIN' && (
+                    <div className="field">
+                      <label htmlFor="teamId">Equipe</label>
+                      <select id="teamId" name="teamId" defaultValue={fields.teamId}>
+                        <option value="">Todas</option>
+                        {teams.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  <LocationFilter
+                    companies={companies}
+                    company={fields.companyId}
+                    unit={fields.unitId}
+                    companyName="companyId"
+                    unitName="unitId"
+                  />
                   <div className="field">
-                    <label htmlFor="teamId">Equipe</label>
-                    <select id="teamId" name="teamId" defaultValue={fields.teamId}>
+                    <label htmlFor="categoryId">Categoria</label>
+                    <select id="categoryId" name="categoryId" defaultValue={fields.categoryId}>
                       <option value="">Todas</option>
-                      {teams.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
+                      <option value="none">Sem categoria</option>
+                      {options![0].map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
                         </option>
                       ))}
                     </select>
                   </div>
-                )}
-                <LocationFilter
-                  companies={companies}
-                  company={fields.companyId}
-                  unit={fields.unitId}
-                  companyName="companyId"
-                  unitName="unitId"
-                />
-                <div className="field">
-                  <label htmlFor="categoryId">Categoria</label>
-                  <select id="categoryId" name="categoryId" defaultValue={fields.categoryId}>
-                    <option value="">Todas</option>
-                    <option value="none">Sem categoria</option>
-                    {options![0].map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="field">
+                    <label htmlFor="departmentId">Setor</label>
+                    <select
+                      id="departmentId"
+                      name="departmentId"
+                      defaultValue={fields.departmentId}
+                    >
+                      <option value="">Todos</option>
+                      {options![1].map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="impact">Impacto</label>
+                    <select id="impact" name="impact" defaultValue={fields.impact}>
+                      <option value="">Todos</option>
+                      {Object.entries(impactLabels).map(([k, v]) => (
+                        <option key={k} value={k}>
+                          {v}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="complexity">Complexidade</label>
+                    <select id="complexity" name="complexity" defaultValue={fields.complexity}>
+                      <option value="">Todas</option>
+                      <option value="none">Não classificada</option>
+                      {Object.entries(complexityLabels).map(([k, v]) => (
+                        <option key={k} value={k}>
+                          {v}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-                <div className="field">
-                  <label htmlFor="departmentId">Setor</label>
-                  <select id="departmentId" name="departmentId" defaultValue={fields.departmentId}>
-                    <option value="">Todos</option>
-                    {options![1].map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="impact">Impacto</label>
-                  <select id="impact" name="impact" defaultValue={fields.impact}>
-                    <option value="">Todos</option>
-                    {Object.entries(impactLabels).map(([k, v]) => (
-                      <option key={k} value={k}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="complexity">Complexidade</label>
-                  <select id="complexity" name="complexity" defaultValue={fields.complexity}>
-                    <option value="">Todas</option>
-                    <option value="none">Não classificada</option>
-                    {Object.entries(complexityLabels).map(([k, v]) => (
-                      <option key={k} value={k}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </details>
-            <div className="filter-actions">
-              <Link className="text-link" href="/chamados">
-                Limpar filtros
-              </Link>
-              <button className="button secondary">Filtrar fila</button>
-            </div>
-          </form>
+              </UrlSyncedFields>
+            </FilterDrawer>
+          </AutoApplyForm>
+          <ActiveFilterChips chips={chips} />
         </>
       )}
       <section className="panel list-panel">

@@ -192,7 +192,7 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/chamados?filtro=novos');
   await expect(page.getByRole('searchbox', { name: 'Buscar chamado' })).toBeVisible();
-  await expect(page.getByText('Mais filtros', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Filtros(?: \(\d+\))?$/ })).toBeVisible();
   expect(await page.locator('.mobile-nav a').count()).toBeLessThanOrEqual(6);
   await expect(page.locator('.mobile-nav a[aria-current="page"]')).toHaveText('Chamados');
   await expect(
