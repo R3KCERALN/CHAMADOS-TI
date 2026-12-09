@@ -13,8 +13,8 @@ export function FilterDrawer({
   children,
 }: {
   activeCount: number;
-  resultCount: number;
-  resultLabel: { one: string; many: string };
+  resultCount?: number;
+  resultLabel?: { one: string; many: string };
   clearHref: string;
   footerNote?: ReactNode;
   children: ReactNode;
@@ -23,7 +23,10 @@ export function FilterDrawer({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const count = `${resultCount} ${resultCount === 1 ? resultLabel.one : resultLabel.many}`;
+  const count =
+    resultCount !== undefined && resultLabel
+      ? `${resultCount} ${resultCount === 1 ? resultLabel.one : resultLabel.many}`
+      : null;
   useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;
@@ -85,15 +88,17 @@ export function FilterDrawer({
           </header>
           <div className="filter-drawer-body">{children}</div>
           <footer className="filter-drawer-footer">
-            <span className="sr-only" aria-live="polite" aria-atomic="true">
-              {count}
-            </span>
+            {count !== null && (
+              <span className="sr-only" aria-live="polite" aria-atomic="true">
+                {count}
+              </span>
+            )}
             <Link className="text-link" href={clearHref}>
               Limpar filtros
             </Link>
             {footerNote}
             <button type="button" className="button primary" onClick={close}>
-              Mostrar {count}
+              {count === null ? 'Fechar' : `Mostrar ${count}`}
             </button>
           </footer>
         </div>

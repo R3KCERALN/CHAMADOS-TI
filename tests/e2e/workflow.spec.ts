@@ -395,10 +395,13 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await expect(page.getByRole('heading', { name: 'Não encontramos este registro.' })).toBeVisible();
   await page.goto('/gestor');
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole('button', { name: /^Filtros/ }).click();
   await page.getByLabel('Período', { exact: true }).selectOption('7dias');
   await page.getByLabel('Setor solicitante', { exact: true }).selectOption({ label: 'Financeiro' });
   await page.getByLabel('Técnico', { exact: true }).selectOption({ label: 'Bruno Técnico' });
-  await page.getByRole('button', { name: 'Aplicar filtros' }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get('technician')).not.toBeNull();
+  await expect(page.locator('form.auto-apply-form:visible')).toHaveAttribute('aria-busy', 'false');
+  await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/periodo=7dias/);
   await expect(page.getByRole('navigation', { name: 'Seções do panorama' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible();
@@ -444,13 +447,16 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await page.goto('/gestor/filiais');
   await page.getByRole('link', { name: 'E2E Belém', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'E2E Belém', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Filtros/ }).click();
   await page
     .getByLabel('Unidade', { exact: true })
     .selectOption({ label: 'Depósito E2E — E2E Belém' });
-  await page.getByRole('button', { name: 'Aplicar filtros', exact: true }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get('unit')).not.toBeNull();
+  await expect(page.locator('form.auto-apply-form:visible')).toHaveAttribute('aria-busy', 'false');
+  await page.keyboard.press('Escape');
   await accessible(page);
   await page.getByRole('link', { name: 'Consultar chamados', exact: true }).click();
-  await expect(page.locator('table')).toContainText('João - Reposição');
+  await expect(page.locator('table:visible')).toContainText('João - Reposição');
   const locationCsv = await page
     .getByRole('link', { name: 'Exportar período CSV', exact: true })
     .getAttribute('href');

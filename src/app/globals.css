@@ -1877,10 +1877,6 @@ tbody tr:hover {
   background: #edf5f0;
   color: var(--green);
 }
-.management-filters {
-  padding: 22px;
-  margin-bottom: 16px;
-}
 .filter-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2169,9 +2165,6 @@ tbody tr:hover {
   .management-section-nav a {
     justify-content: center;
     min-height: 44px;
-  }
-  .management-filters {
-    padding: 18px;
   }
   .filter-grid {
     grid-template-columns: 1fr 1fr;

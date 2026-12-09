@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { stockFixture } from '../stock-fixtures';
 import { syntheticCnpj } from '../fixtures';
 import { db } from '../../src/lib/db';
-import { createTicket, classifyTicket } from '../../src/lib/services';
+import { createTicket, classifyTicket, claimTicket, changeStatus } from '../../src/lib/services';
 
 test.use({ actionTimeout: 10000 });
 
@@ -86,14 +86,14 @@ test.afterAll(async () => {
   await db.$disconnect();
 });
 
-async function login(page: Page, id = f.tech) {
+async function login(page: Page, id = f.tech, destination = queue()) {
   const user = await db.user.findUniqueOrThrow({ where: { id } });
   await page.goto('/login');
   await page.getByLabel('Usuário', { exact: true }).fill(user.username);
   await page.getByLabel('Senha', { exact: true }).fill(process.env.TEST_PASSWORD!);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).not.toHaveURL(/\/login(?:\?.*)?$/);
-  await page.goto(queue());
+  await page.goto(destination);
 }
 async function settled(page: Page) {
   await expect(page.locator('form[action="/chamados"]')).toHaveAttribute('aria-busy', 'false');
@@ -509,4 +509,442 @@ test('HTML e GET filtrado da fila; não prova uso sem JavaScript no navegador', 
   expect(filtered.chips).toEqual([
     { name: `Remover filtro Categoria: ${categoryName}`, text: `Categoria: ${categoryName}` },
   ]);
+});
+
+test.describe('gestão em gaveta', () => {
+  let management: Awaited<ReturnType<typeof stockFixture>>;
+  let company: string;
+  let unit: string;
+  let department: string;
+  let otherDepartment: string;
+  let category: string;
+  let categoryLabel: string;
+  let foreignTeam: string;
+  let foreignTechnician: string;
+  const period = 'periodo=personalizado&inicio=2026-10-01&fim=2026-10-31';
+  const query = () => `company=${company}&${period}`;
+  const form = (page: Page) => page.locator('form.auto-apply-form:visible');
+  const ready = async (page: Page) => {
+    await expect(form(page)).toHaveAttribute('aria-busy', 'false');
+  };
+  async function enter(page: Page, role: 'manager' | 'admin' = 'manager', path = '/gestor') {
+    await login(page, management[role], `${path}?${query()}`);
+  }
+  test.beforeAll(async () => {
+    management = await stockFixture();
+    company = (
+      await db.company.create({
+        data: {
+          organizationId: management.organizationId,
+          displayName: 'Filial gestão gaveta',
+          cnpj: syntheticCnpj(),
+        },
+      })
+    ).id;
+    unit = (await db.unit.create({ data: { companyId: company, name: 'Unidade gestão gaveta' } }))
+      .id;
+    const suffix = company.slice(-8);
+    department = (
+      await db.department.create({
+        data: { organizationId: management.organizationId, name: `Setor gestão A ${suffix}` },
+      })
+    ).id;
+    otherDepartment = (
+      await db.department.create({
+        data: { organizationId: management.organizationId, name: `Setor gestão B ${suffix}` },
+      })
+    ).id;
+    categoryLabel = `Categoria gestão A ${suffix}`;
+    category = (
+      await db.category.create({
+        data: {
+          organizationId: management.organizationId,
+          teamId: management.ti,
+          name: categoryLabel,
+        },
+      })
+    ).id;
+    const secondCategory = (
+      await db.category.create({
+        data: {
+          organizationId: management.organizationId,
+          teamId: management.ti,
+          name: `Categoria gestão B ${suffix}`,
+        },
+      })
+    ).id;
+    await db.user.update({
+      where: { id: management.employee },
+      data: { primaryCompanyId: company },
+    });
+    for (let index = 0; index < 8; index++) {
+      await db.user.update({
+        where: { id: management.employee },
+        data: { departmentId: index % 2 ? otherDepartment : department },
+      });
+      const ticket = await createTicket(management.employee, {
+        description: `Gestão gaveta atendimento ${index}`,
+        companyId: company,
+        unitId: unit,
+        teamId: management.ti,
+        impact: 'PARCIAL',
+      });
+      await classifyTicket(management.admin, ticket.id, {
+        categoryId: index % 2 ? secondCategory : category,
+        complexity: 'BAIXA',
+      });
+      const technician = index % 2 ? management.other : management.tech;
+      await claimTicket(technician, ticket.id);
+      if (index < 4)
+        await changeStatus(technician, ticket.id, {
+          status: 'RESOLVIDO',
+          note: 'Correção comprovada para a fixture de gestão.',
+        });
+      await db.ticket.update({
+        where: { id: ticket.id },
+        data: {
+          createdAt: new Date('2026-10-10T12:00:00Z'),
+          resolvedAt: index < 4 ? new Date('2026-10-10T14:00:00Z') : null,
+        },
+      });
+      const events = await db.ticketEvent.findMany({
+        where: { ticketId: ticket.id },
+        orderBy: { sequence: 'asc' },
+      });
+      for (const [i, event] of events.entries())
+        await db.ticketEvent.update({
+          where: { id: event.id },
+          data: { createdAt: new Date(Date.parse('2026-10-10T12:00:00Z') + i * 60000) },
+        });
+    }
+    const organization = await db.organization.create({
+      data: { name: `Outra organização gestão ${suffix}` },
+    });
+    foreignTeam = (
+      await db.team.findFirstOrThrow({ where: { organizationId: organization.id, key: 'TI' } })
+    ).id;
+    const foreignDepartment = await db.department.create({
+      data: { organizationId: organization.id, name: 'Setor externo' },
+    });
+    const source = await db.user.findUniqueOrThrow({ where: { id: management.tech } });
+    foreignTechnician = (
+      await db.user.create({
+        data: {
+          organizationId: organization.id,
+          departmentId: foreignDepartment.id,
+          teamId: foreignTeam,
+          role: 'TI',
+          name: 'Técnico de outra organização',
+          username: `foreign.${company}`,
+          passwordHash: source.passwordHash,
+        },
+      })
+    ).id;
+  });
+  test.afterAll(async () => {
+    if (!company) return;
+    if (!process.env.TEST_DATABASE_NAME?.startsWith('central_test_'))
+      throw new Error('Banco de teste obrigatório');
+    await db.$transaction(async (tx) => {
+      await tx.pushDelivery.deleteMany({ where: { event: { ticket: { companyId: company } } } });
+      await tx.ticketEvent.deleteMany({ where: { ticket: { companyId: company } } });
+      await tx.ticket.deleteMany({ where: { companyId: company } });
+    });
+  });
+
+  for (const role of ['manager', 'admin'] as const)
+    for (const width of [390, 1440]) {
+      test(`${role} ${width}px: painel recolhido, aplicação automática, chips, exportação e acessibilidade`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await enter(page, role, '/gestor/chamados');
+        await expect(page.getByLabel('Período', { exact: true })).not.toBeVisible();
+        await expect(button(page)).toHaveText('Filtros (2)');
+        await expect(page.locator('table tbody tr')).toHaveCount(8);
+        await accessible(page);
+        if (role === 'manager')
+          await page.screenshot({
+            path: `test-results/screenshots/filtros-gestao-${width}-fechada.png`,
+          });
+        await button(page).click();
+        await expect(dialog(page)).toBeVisible();
+        await expect(
+          dialog(page).getByText('Período para movimentos; backlog é a posição atual.', {
+            exact: true,
+          }),
+        ).toBeVisible();
+        await expect(dialog(page).getByRole('button', { name: 'Aplicar filtros' })).toHaveCount(0);
+        await dialog(page)
+          .getByLabel('Setor solicitante', { exact: true })
+          .selectOption(department);
+        await dialog(page).getByLabel('Técnico', { exact: true }).selectOption(management.tech);
+        await expect.poll(() => params(page).get('technician')).toBe(management.tech);
+        expect(params(page).get('department')).toBe(department);
+        await ready(page);
+        await expect(page.locator('table tbody tr')).toHaveCount(4);
+        await accessible(page);
+        if (role === 'manager')
+          await page.screenshot({
+            path: `test-results/screenshots/filtros-gestao-${width}-aberta.png`,
+          });
+        await page.keyboard.press('Escape');
+        await expect(button(page)).toBeFocused();
+        for (const label of ['Exportar período CSV', 'Baixar PDF']) {
+          const href = await page
+            .getByRole('link', { name: label, exact: true })
+            .getAttribute('href');
+          const exported = new URL(href!, page.url()).searchParams;
+          expect(exported.get('department')).toBe(department);
+          expect(exported.get('technician')).toBe(management.tech);
+        }
+        await expect(chips(page).getByRole('link')).toHaveCount(4);
+        await chips(page)
+          .getByRole('link', { name: /^Remover filtro Técnico:/ })
+          .click();
+        await expect.poll(() => params(page).has('technician')).toBe(false);
+        await button(page).click();
+        await expect(dialog(page).getByLabel('Técnico', { exact: true })).toHaveValue('');
+        const applied = page.url();
+        await dialog(page).getByRole('button', { name: 'Fechar', exact: true }).click();
+        await expect(dialog(page)).not.toBeVisible();
+        expect(page.url()).toBe(applied);
+        await expect(button(page)).toBeFocused();
+      });
+    }
+
+  test('seis páginas abrem a gaveta; padrão não conta e bloqueios não viram seletores', async ({
+    page,
+  }) => {
+    await enter(page);
+    for (const path of [
+      '/gestor',
+      '/gestor/chamados',
+      '/gestor/equipe',
+      '/gestor/filiais',
+      `/gestor/equipe/${management.tech}`,
+      `/gestor/filiais/${company}`,
+    ]) {
+      await page.goto(`${path}?periodo=30dias`);
+      await expect(button(page)).toHaveText('Filtros');
+      if (path === '/gestor') {
+        await expect(page.locator('.active-filter-summary')).toBeVisible();
+        await expect(chips(page)).toHaveCount(0);
+      }
+      await button(page).click();
+      await expect(dialog(page)).toBeVisible();
+      if (path.includes('/equipe/')) {
+        await expect(dialog(page).getByLabel('Técnico', { exact: true })).toHaveCount(0);
+        await expect(dialog(page).locator('input[name="technician"]')).toHaveValue(management.tech);
+      }
+      if (path.includes('/filiais/')) {
+        await expect(dialog(page).getByLabel('Filial', { exact: true })).toHaveCount(0);
+        await expect(dialog(page).locator('input[name="company"]')).toHaveValue(company);
+      }
+      await dialog(page).getByLabel('Status atual', { exact: true }).selectOption('NOVO');
+      await expect.poll(() => params(page).get('status')).toBe('NOVO');
+      await ready(page);
+      expect(new URL(page.url()).pathname).toBe(path);
+      if (path.includes('/equipe/')) expect(params(page).get('technician')).toBe(management.tech);
+      if (path.includes('/filiais/')) expect(params(page).get('company')).toBe(company);
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  test('Review Focus 1 gestão: Período e Setor seguidos conservam as duas escolhas', async ({
+    page,
+  }) => {
+    await enter(page);
+    await button(page).click();
+    await dialog(page).getByLabel('Período', { exact: true }).selectOption('7dias');
+    await dialog(page).getByLabel('Setor solicitante', { exact: true }).selectOption(department);
+    await expect.poll(() => params(page).get('department')).toBe(department);
+    await ready(page);
+    expect(params(page).get('periodo')).toBe('7dias');
+    expect(params(page).has('inicio')).toBe(false);
+    expect(params(page).has('fim')).toBe(false);
+    await expect(dialog(page)).toBeVisible();
+  });
+
+  for (const width of [390, 1440])
+    test(`Review Focus 2 gestão ${width}px: Personalizado só aplica as duas datas válidas`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await enter(page);
+      await page.goto(`/gestor?company=${company}&periodo=30dias`);
+      await button(page).click();
+      const original = page.url();
+      const navigations: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.headers()['rsc'] === '1' &&
+          !request.headers()['next-router-prefetch'] &&
+          new URL(request.url()).pathname === '/gestor'
+        )
+          navigations.push(request.url());
+      });
+      await dialog(page).getByLabel('Período', { exact: true }).selectOption('personalizado');
+      await expect(dialog(page).getByLabel('Data inicial')).toBeVisible();
+      await expect(dialog(page).getByRole('alert')).toBeVisible();
+      expect(page.url()).toBe(original);
+      await dialog(page).getByLabel('Data inicial').fill('2026-10-31');
+      await expect(dialog(page).getByRole('alert')).toBeVisible();
+      expect(page.url()).toBe(original);
+      await dialog(page).getByLabel('Data final').fill('2026-10-01');
+      await expect(dialog(page).getByRole('alert')).toBeVisible();
+      expect(page.url()).toBe(original);
+      expect(navigations).toEqual([]);
+      await accessible(page);
+      await dialog(page).getByRole('alert').scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: `test-results/screenshots/filtros-gestao-${width}-validacao.png`,
+      });
+      await dialog(page).getByLabel('Data inicial').fill('2026-10-01');
+      await dialog(page).getByLabel('Data final').fill('2026-10-31');
+      await expect.poll(() => params(page).get('fim')).toBe('2026-10-31');
+      await ready(page);
+      expect(params(page).get('inicio')).toBe('2026-10-01');
+      expect(params(page).get('periodo')).toBe('personalizado');
+      await expect(dialog(page).getByRole('alert')).toHaveCount(0);
+      await page.screenshot({
+        path: `test-results/screenshots/filtros-gestao-${width}-personalizado.png`,
+      });
+      await dialog(page).getByLabel('Período', { exact: true }).selectOption('7dias');
+      await expect.poll(() => params(page).get('periodo')).toBe('7dias');
+      await ready(page);
+      expect(params(page).has('inicio')).toBe(false);
+      expect(params(page).has('fim')).toBe(false);
+      await page.goto('/gestor?periodo=personalizado&inicio=2026-10-31&fim=2026-10-01');
+      await expect(page).toHaveURL(/\/gestor\?aviso=filtro-invalido$/);
+    });
+
+  test('gestão: escolher Personalizado durante uma aplicação não reaproveita datas anteriores', async ({
+    page,
+  }) => {
+    await enter(page);
+    await button(page).click();
+    let release: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let requested: (() => void) | undefined;
+    const started = new Promise<void>((resolve) => {
+      requested = resolve;
+    });
+    await page.route('**/gestor?**', async (route) => {
+      if (
+        route.request().headers()['rsc'] === '1' &&
+        new URL(route.request().url()).searchParams.get('periodo') === '7dias'
+      ) {
+        const response = await route.fetch();
+        requested!();
+        await held;
+        await route.fulfill({ response });
+      } else await route.continue();
+    });
+    await dialog(page).getByLabel('Período', { exact: true }).selectOption('7dias');
+    await started;
+    await dialog(page).getByLabel('Período', { exact: true }).selectOption('personalizado');
+    await expect(dialog(page).getByLabel('Data inicial')).toHaveValue('');
+    await expect(dialog(page).getByLabel('Data final')).toHaveValue('');
+    await expect(dialog(page).getByRole('alert')).toBeVisible();
+    release!();
+    await expect.poll(() => params(page).get('periodo')).toBe('7dias');
+    await ready(page);
+    await expect(dialog(page).getByLabel('Período', { exact: true })).toHaveValue('personalizado');
+    expect(params(page).has('inicio')).toBe(false);
+    expect(params(page).has('fim')).toBe(false);
+  });
+
+  test('Review Focus 5 gestão: voltar restaura período, local, campos, chips e selo', async ({
+    page,
+  }) => {
+    await enter(page, 'manager', '/gestor/chamados');
+    await page.goto(`/gestor/chamados?${query()}&department=${department}&category=${category}`);
+    const original = page.url();
+    await chips(page)
+      .getByRole('link', { name: /^Remover filtro Período:/ })
+      .click();
+    await expect.poll(() => params(page).has('periodo')).toBe(false);
+    await button(page).click();
+    await dialog(page).getByLabel('Período', { exact: true }).selectOption('7dias');
+    await dialog(page)
+      .getByLabel('Setor solicitante', { exact: true })
+      .selectOption(otherDepartment);
+    await expect.poll(() => params(page).get('department')).toBe(otherDepartment);
+    await ready(page);
+    await page.goBack();
+    await expect(page).toHaveURL(original);
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page).getByLabel('Filial', { exact: true })).toHaveValue(company);
+    await expect(dialog(page).getByLabel('Período', { exact: true })).toHaveValue('personalizado');
+    await expect(dialog(page).getByLabel('Data inicial')).toHaveValue('2026-10-01');
+    await expect(dialog(page).getByLabel('Data final')).toHaveValue('2026-10-31');
+    await expect(dialog(page).getByLabel('Setor solicitante', { exact: true })).toHaveValue(
+      department,
+    );
+    await expect(button(page)).toHaveText('Filtros (4)');
+    await page.keyboard.press('Escape');
+    await expect(
+      chips(page).getByRole('link', {
+        name: `Remover filtro Categoria: ${categoryLabel}`,
+        exact: true,
+      }),
+    ).toBeVisible();
+  });
+
+  test('aplicar e limpar preservam carteira e parâmetros alheios; chips removem período junto das datas', async ({
+    page,
+  }) => {
+    await enter(page, 'manager', '/gestor/chamados');
+    await page.goto(
+      `/gestor/chamados?${query()}&carteira=pendentes&ordem=teste&aba=contexto&aviso=outro&pagina=2`,
+    );
+    await button(page).click();
+    await dialog(page).getByLabel('Categoria', { exact: true }).selectOption(category);
+    await expect.poll(() => params(page).get('category')).toBe(category);
+    await ready(page);
+    for (const [key, value] of [
+      ['carteira', 'pendentes'],
+      ['ordem', 'teste'],
+      ['aba', 'contexto'],
+      ['aviso', 'outro'],
+    ])
+      expect(params(page).get(key)).toBe(value);
+    expect(params(page).has('pagina')).toBe(false);
+    await page.keyboard.press('Escape');
+    await chips(page)
+      .getByRole('link', { name: /^Remover filtro Período:/ })
+      .click();
+    await expect.poll(() => params(page).has('periodo')).toBe(false);
+    expect(params(page).has('inicio')).toBe(false);
+    expect(params(page).has('fim')).toBe(false);
+    await button(page).click();
+    await dialog(page).getByRole('link', { name: 'Limpar filtros', exact: true }).click();
+    await expect
+      .poll(() => Object.fromEntries(params(page)))
+      .toEqual({ carteira: 'pendentes', ordem: 'teste', aba: 'contexto', aviso: 'outro' });
+  });
+
+  test('GESTOR com equipe e técnico externos mantém o resultado vazio decidido pelo servidor', async ({
+    page,
+  }) => {
+    await enter(page, 'manager', '/gestor/chamados');
+    await page.goto(
+      `/gestor/chamados?${period}&team=${foreignTeam}&technician=${foreignTechnician}`,
+    );
+    await expect(page.locator('table tbody tr')).toHaveCount(0);
+    await expect(chips(page)).toContainText('Equipe: Não disponível');
+    await expect(chips(page)).toContainText('Técnico: Não disponível');
+    await expect(chips(page)).not.toContainText(foreignTechnician);
+    await button(page).click();
+    await expect(dialog(page).locator(`option[value="${foreignTeam}"]`)).toHaveCount(0);
+    await expect(dialog(page).locator(`option[value="${foreignTechnician}"]`)).toHaveCount(0);
+    await page.goto('/chamados');
+    await expect(page).toHaveURL(/\/gestor$/);
+    await expect(
+      page.getByRole('heading', { name: 'Panorama do suporte', exact: true }),
+    ).toBeVisible();
+  });
 });

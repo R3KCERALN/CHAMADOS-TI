@@ -14,6 +14,16 @@ import {
 import { useRouter, useSearchParams } from 'next/navigation';
 import { buildFilterQuery } from '@/lib/filter-query';
 
+const FilterValidationContext = createContext<string | null>(null);
+export function FilterValidationMessage() {
+  const error = useContext(FilterValidationContext);
+  return error ? (
+    <p className="notice error" role="alert">
+      {error}
+    </p>
+  ) : null;
+}
+
 const FilterResetContext = createContext({ version: 0, query: '' });
 // Reset fields only when the server snapshot matches the external URL being restored.
 // Own applies and later refreshes retain the already-applied version and newer edits.
@@ -37,12 +47,14 @@ export function AutoApplyForm({
   path,
   debounceMs = 500,
   validate,
+  validationInChildren = false,
   children,
   className,
 }: {
   path: string;
   debounceMs?: number;
   validate?: (data: FormData) => string | null;
+  validationInChildren?: boolean;
   children: ReactNode;
   className?: string;
 }) {
@@ -114,43 +126,41 @@ export function AutoApplyForm({
 
   return (
     <FilterResetContext value={reset}>
-      <form
-        ref={formRef}
-        method="get"
-        action={path}
-        className={className}
-        aria-busy={pending}
-        onSubmit={(event) => {
-          event.preventDefault();
-          apply();
-        }}
-        onChange={(event) => {
-          const target = event.target;
-          if (
-            target instanceof HTMLSelectElement ||
-            (target instanceof HTMLInputElement && target.type === 'date')
-          ) {
-            // LocationFilter first commits both the company and its cleared unit.
-            queueMicrotask(apply);
-          }
-        }}
-        onInput={(event) => {
-          if (event.target instanceof HTMLInputElement && event.target.type === 'search') {
-            clearTimeout(timer.current);
-            timer.current = setTimeout(apply, debounceMs);
-          }
-        }}
-      >
-        {children}
-        {error && (
-          <p className="notice error" role="alert">
-            {error}
-          </p>
-        )}
-        <noscript>
-          <button className="button secondary">Aplicar</button>
-        </noscript>
-      </form>
+      <FilterValidationContext value={error}>
+        <form
+          ref={formRef}
+          method="get"
+          action={path}
+          className={className}
+          aria-busy={pending}
+          onSubmit={(event) => {
+            event.preventDefault();
+            apply();
+          }}
+          onChange={(event) => {
+            const target = event.target;
+            if (
+              target instanceof HTMLSelectElement ||
+              (target instanceof HTMLInputElement && target.type === 'date')
+            ) {
+              // LocationFilter first commits both the company and its cleared unit.
+              queueMicrotask(apply);
+            }
+          }}
+          onInput={(event) => {
+            if (event.target instanceof HTMLInputElement && event.target.type === 'search') {
+              clearTimeout(timer.current);
+              timer.current = setTimeout(apply, debounceMs);
+            }
+          }}
+        >
+          {children}
+          {!validationInChildren && <FilterValidationMessage />}
+          <noscript>
+            <button className="button secondary">Aplicar</button>
+          </noscript>
+        </form>
+      </FilterValidationContext>
     </FilterResetContext>
   );
 }

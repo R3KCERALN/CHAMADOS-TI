@@ -97,7 +97,7 @@ export default async function ManagementPage({
         <a href="#backlog">Backlog</a>
       </nav>
       <InvalidFilterNotice aviso={params.aviso} />
-      <ManagementFilters options={options} values={values} />
+      <ManagementFilters options={options} values={values} showChips={false} />
       <div className="active-filter-summary" aria-label="Filtros ativos">
         <strong>Filtros ativos</strong>
         <ul>

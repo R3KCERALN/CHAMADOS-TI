@@ -827,6 +827,13 @@ td small,
 }
 
 /* Filtros em gaveta */
+.management-filter-bar {
+  margin-bottom: 16px;
+}
+.filter-drawer-footer > span:not(.sr-only) {
+  color: var(--muted);
+  line-height: 1.5;
+}
 .queue-filter-bar {
   display: flex;
   align-items: end;
