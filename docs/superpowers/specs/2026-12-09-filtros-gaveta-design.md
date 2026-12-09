@@ -41,7 +41,7 @@ Fila:    [ Buscar…                 ] [ Filtros (2) ]
 - **Selects**: aplicam na mudança. **Filial** reinicia a **Unidade** (comportamento atual do `LocationFilter`), numa única aplicação.
 - **Período "Personalizado"** (gestão): ao escolher, mostra as datas e **não aplica**; aplica só quando `inicio` e `fim` estão preenchidos e `inicio ≤ fim`; enquanto inválido, mostra a mensagem inline (sem navegar).
 - Contagem "N chamados"/etiquetas atualizam porque a página servidor re-renderiza; região `aria-live="polite"` anuncia "N chamados".
-- **Sem JavaScript**: o formulário continua válido; um botão "Aplicar" visível só nesse caso (`<noscript>`) mantém o uso.
+- **Sem JavaScript** (corrigido em 2026-12-09, Task 2): o formulário é `method="get"` válido e o botão "Aplicar" existe em `<noscript>`, mas o app inteiro não é utilizável sem JavaScript (o streaming do Next esconde o conteúdo até um script revelá-lo), então isso é melhor esforço e **não** é prometido nem provado no navegador; o teste cobre só o HTML do servidor e o GET direto.
 - O polling do `LiveUpdates` (`router.refresh`) não pode fechar a gaveta nem apagar o que a pessoa está digitando (o estado dos campos vem da URL; a gaveta é estado do cliente que sobrevive ao refresh).
 
 ### Partes técnicas reaproveitadas
@@ -63,5 +63,5 @@ Fila:    [ Buscar…                 ] [ Filtros (2) ]
 - Manter as 4 abas rápidas e a busca visíveis na fila (são o uso mais frequente).
 - Botão "Mostrar N chamados" apenas fecha a gaveta (necessário no celular).
 - Espera de 500 ms na busca; período personalizado só aplica com as duas datas válidas.
-- Sem JS: botão "Aplicar" só em `<noscript>`.
+- `<noscript>` com "Aplicar" no markup, sem promessa de uso sem JS (ver acima).
 - Deixar os filtros pequenos de veículos e unidades como estão.
