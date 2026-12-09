@@ -32,6 +32,11 @@ export default async function TicketsPage({
   // `movida` is a one-shot notice: keep it out of the tab and pagination links.
   const { movida, ...params } = await searchParams,
     employee = user.role === 'FUNCIONARIO';
+  const serverQuery = new URLSearchParams(
+    Object.entries({ ...params, movida }).flatMap(([key, value]) =>
+      (typeof value === 'string' ? [value] : (value ?? [])).map((item) => [key, item]),
+    ),
+  ).toString();
   const filter = [
     'novos',
     'meus',
@@ -123,7 +128,7 @@ export default async function TicketsPage({
     .filter(([key]) => fields[key])
     .map(([id, label, value]) => ({
       id,
-      label: `${label}: ${value ?? fields[id]}`,
+      label: `${label}: ${value ?? 'Não disponível'}`,
       href: `/chamados?${queryString(params, { [id]: '', pagina: '' })}`,
     }));
   const clearQuery = queryString(params, {
@@ -181,7 +186,7 @@ export default async function TicketsPage({
           </nav>
           <AutoApplyForm className="panel auto-apply-form queue-filter-bar" path="/chamados">
             <input type="hidden" name="filtro" value={filter} />
-            <UrlSyncedFields>
+            <UrlSyncedFields serverQuery={serverQuery}>
               <div className="field queue-search">
                 <label htmlFor="q">Buscar chamado</label>
                 <input
@@ -200,7 +205,7 @@ export default async function TicketsPage({
               resultLabel={{ one: 'chamado', many: 'chamados' }}
               clearHref={`/chamados${clearQuery ? `?${clearQuery}` : ''}`}
             >
-              <UrlSyncedFields>
+              <UrlSyncedFields serverQuery={serverQuery}>
                 <div className="drawer-filter-fields">
                   {user.role === 'ADMIN' && (
                     <div className="field">

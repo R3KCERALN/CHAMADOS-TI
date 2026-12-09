@@ -234,19 +234,39 @@ test('Review Focus 3: mudar filtro na página 2 remove pagina e mostra a primeir
   await expect(page.locator('.ticket-row')).toHaveCount(12);
 });
 
-test('Review Focus 4: refresh real de LiveUpdates preserva gaveta aberta e busca ainda não aplicada', async ({
+test('Review Focus 4: refresh aplicado preserva gaveta e rascunho após voltar com os mesmos campos', async ({
   page,
 }) => {
   await login(page);
+  const initialUrl = page.url();
+  const form = page.locator('form[action="/chamados"]:visible');
+  // Same query values, different order: history changes without new server children.
+  await page.evaluate(() => {
+    const query = new URLSearchParams(Array.from(new URLSearchParams(location.search)).reverse());
+    history.pushState(null, '', `${location.pathname}?${query}`);
+  });
+  await expect(page).not.toHaveURL(initialUrl);
+  await page.goBack();
+  await expect(page).toHaveURL(initialUrl);
+  await expect(form.locator('#companyId')).toHaveValue(companyId);
   await page.clock.install({ time: new Date('2030-01-01T00:00:00Z') });
   await page.clock.pauseAt(new Date('2030-01-01T00:00:01Z'));
-  await page.getByLabel('Buscar chamado', { exact: true }).fill('rascunho preservado');
+  await form.getByLabel('Buscar chamado', { exact: true }).fill('rascunho preservado');
   await button(page).click();
-  // A 401 on the revision endpoint requests a real router.refresh even during editing;
-  // the authenticated RSC request still uses the valid session and is not mocked.
-  await page.route('**/api/operacao/revisao', (route) =>
-    route.fulfill({ status: 401, body: '{}' }),
-  );
+  const description = 'Atualização visível do refresh da gaveta';
+  const ticket = await createTicket(f.employee, {
+    description,
+    impact: 'BLOQUEADO',
+    companyId,
+    teamId: f.ti,
+  });
+  // Force the real refresh branch once; subsequent polls use the real revision.
+  let forced = false;
+  await page.route('**/api/operacao/revisao', (route) => {
+    if (forced) return route.continue();
+    forced = true;
+    return route.fulfill({ status: 401, body: '{}' });
+  });
   const refresh = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === '/chamados' &&
@@ -254,8 +274,17 @@ test('Review Focus 4: refresh real de LiveUpdates preserva gaveta aberta e busca
   );
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   expect((await refresh).ok()).toBe(true);
+  // Headers are insufficient: this row/count only exist after React applies the RSC tree.
+  await expect(page.locator(`a.ticket-row[href="/chamados/${ticket.id}"] h3`)).toHaveText(
+    description,
+  );
+  await expect(page.locator('.list-panel:visible h2')).toHaveText('25 chamados');
+  await expect(page.locator('.live-status:visible')).toHaveText('Atualização automática ativa');
   await expect(dialog(page)).toBeVisible();
-  await expect(page.locator('#q')).toHaveValue('rascunho preservado');
+  await expect(
+    dialog(page).getByRole('button', { name: 'Mostrar 25 chamados', exact: true }),
+  ).toBeVisible();
+  await expect(form.locator('#q')).toHaveValue('rascunho preservado');
   expect(params(page).has('q')).toBe(false);
 });
 
@@ -352,6 +381,19 @@ test('Filial reinicia Unidade numa aplicação e valores none geram etiquetas le
     await expect(
       chips(page).getByRole('link', { name: `Remover filtro ${name}`, exact: true }),
     ).toBeVisible();
+
+  const unavailableCompany = 'c000000000000000000000000';
+  await page.goto(`/chamados?companyId=${unavailableCompany}`);
+  await expect(page.locator('.list-panel h2')).toHaveText('0 chamados');
+  const unavailableChip = chips(page).getByRole('link', {
+    name: 'Remover filtro Filial: Não disponível',
+    exact: true,
+  });
+  await expect(unavailableChip).toHaveText('Filial: Não disponível');
+  await expect(chips(page)).not.toContainText(unavailableCompany);
+  await unavailableChip.click();
+  await expect.poll(() => params(page).has('companyId')).toBe(false);
+  await expect(chips(page)).toHaveCount(0);
 });
 
 test('funcionário continua sem filtros e técnico não ganha escopo de outra equipe via URL', async ({

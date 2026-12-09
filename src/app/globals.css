@@ -2444,18 +2444,6 @@ tbody tr:hover {
 .primary-actions > .form-stack > .button {
   min-width: 180px;
 }
-.filter-count {
-  display: inline-flex;
-  margin-left: 8px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: #e8f3ed;
-  font-size: 11px;
-  color: var(--green);
-}
-.queue-more-content {
-  margin-top: 12px;
-}
 .push-control[data-state='active'] {
   font-size: 12px;
 }
@@ -2589,10 +2577,6 @@ legend,
   }
   .secondary-operational-stats {
     margin-top: 20px;
-  }
-  .queue-more-content {
-    grid-template-columns: 1fr !important;
-    gap: 14px !important;
   }
   .detail-main {
     order: 0;

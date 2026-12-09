@@ -14,12 +14,23 @@ import {
 import { useRouter, useSearchParams } from 'next/navigation';
 import { buildFilterQuery } from '@/lib/filter-query';
 
-const FilterResetContext = createContext(0);
-// Remount only fields on external URL changes, including controlled LocationFilter.
-// The dialog itself must stay mounted through every navigation and refresh.
-export function UrlSyncedFields({ children }: { children: ReactNode }) {
-  const resetKey = useContext(FilterResetContext);
-  return <Fragment key={resetKey}>{children}</Fragment>;
+const FilterResetContext = createContext({ version: 0, query: '' });
+// Reset fields only when the server snapshot matches the external URL being restored.
+// Own applies and later refreshes retain the already-applied version and newer edits.
+export function UrlSyncedFields({
+  children,
+  serverQuery,
+}: {
+  children: ReactNode;
+  serverQuery: string;
+}) {
+  const reset = useContext(FilterResetContext);
+  const [appliedVersion, setAppliedVersion] = useState(reset.version);
+  const query = buildFilterQuery(new URLSearchParams(serverQuery), { drop: [] });
+  if (reset.version !== appliedVersion && query === reset.query) {
+    setAppliedVersion(reset.version);
+  }
+  return <Fragment key={appliedVersion}>{children}</Fragment>;
 }
 
 export function AutoApplyForm({
@@ -39,13 +50,14 @@ export function AutoApplyForm({
   const search = useSearchParams().toString();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [resetKey, setResetKey] = useState(0);
+  const [reset, setReset] = useState(() => ({
+    version: 0,
+    query: buildFilterQuery(new URLSearchParams(search), { drop: [] }),
+  }));
   const formRef = useRef<HTMLFormElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const current = useRef(buildFilterQuery(new URLSearchParams(search), { drop: [] }));
   const previousSearch = useRef(search);
-  const previousChildren = useRef(children);
-  const awaitingServerFields = useRef(false);
   const inFlight = useRef<string | null>(null);
   const latest = useRef<string | null>(null);
 
@@ -61,8 +73,6 @@ export function AutoApplyForm({
 
   useEffect(() => {
     const query = buildFilterQuery(new URLSearchParams(search), { drop: [] });
-    const serverFieldsChanged = previousChildren.current !== children;
-    previousChildren.current = children;
     if (previousSearch.current !== search) {
       previousSearch.current = search;
       current.current = query;
@@ -71,22 +81,15 @@ export function AutoApplyForm({
         latest.current = null;
         inFlight.current = null;
         // External URL navigation resets field state; an own apply preserves newer edits.
-        awaitingServerFields.current = !serverFieldsChanged;
-        setResetKey((version) => version + 1);
+        setReset((previous) => ({ version: previous.version + 1, query }));
         setError(null);
       }
-    }
-    // Back/forward can update useSearchParams before the cached server children.
-    // Reset again when that payload arrives, then leave later live refreshes alone.
-    if (awaitingServerFields.current && serverFieldsChanged) {
-      awaitingServerFields.current = false;
-      setResetKey((version) => version + 1);
     }
     if (!pending) {
       inFlight.current = null;
       drain();
     }
-  }, [search, pending, drain, children]);
+  }, [search, pending, drain]);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -110,7 +113,7 @@ export function AutoApplyForm({
   };
 
   return (
-    <FilterResetContext value={resetKey}>
+    <FilterResetContext value={reset}>
       <form
         ref={formRef}
         method="get"

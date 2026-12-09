@@ -121,7 +121,6 @@ td small,
 .data-table summary,
 .team-table th,
 .complexity-cell span,
-.filter-count,
 .mobile-nav a,
 .nav-badge {
   font-size: var(--text-xs);
@@ -864,7 +863,7 @@ td small,
   background: var(--white);
 }
 .filter-drawer::backdrop {
-  background: var(--green-dark);
+  background: var(--green-dark, #124f42);
   opacity: 0.45;
 }
 .filter-drawer[open] {
