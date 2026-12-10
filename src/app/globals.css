@@ -1877,26 +1877,6 @@ tbody tr:hover {
   background: #edf5f0;
   color: var(--green);
 }
-.filter-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-.filter-grid label {
-  font-size: 11px;
-}
-.filter-grid select,
-.filter-grid input {
-  font-size: 12px;
-}
-.filter-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 18px;
-}
-.filter-actions > span,
 .report-caption {
   font-size: 11px;
   color: var(--muted);
@@ -2151,9 +2131,6 @@ tbody tr:hover {
   .operational-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .filter-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 @media (max-width: 700px) {
   .management-section-nav {
@@ -2165,14 +2142,6 @@ tbody tr:hover {
   .management-section-nav a {
     justify-content: center;
     min-height: 44px;
-  }
-  .filter-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 13px;
-  }
-  .filter-grid select,
-  .filter-grid input {
-    font-size: 16px;
   }
   .metric-grid {
     grid-template-columns: 1fr 1fr;
@@ -2196,12 +2165,6 @@ tbody tr:hover {
   }
   .management-links .button {
     flex: 1;
-  }
-  .filter-actions {
-    flex-wrap: wrap;
-  }
-  .filter-actions > .button {
-    width: 100%;
   }
   .active-filter-summary {
     display: block;
@@ -2466,7 +2429,6 @@ tbody tr:hover {
 .ticket-main p,
 .metric-card p,
 .metric-card small,
-.filter-actions > span,
 .report-caption {
   font-size: 12px;
 }
@@ -2488,7 +2450,6 @@ legend,
 }
 .stat-top,
 .metric-card > span,
-.filter-grid label,
 .data-table summary {
   font-size: 12px;
 }

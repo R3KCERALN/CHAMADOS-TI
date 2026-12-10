@@ -766,6 +766,28 @@ test.describe('gestão em gaveta', () => {
     await expect(dialog(page)).toBeVisible();
   });
 
+  for (const locked of ['company', 'none'])
+    test(`filial travada ${locked}: só o Status conta e não há chip inerte de Filial`, async ({
+      page,
+    }) => {
+      await enter(page);
+      const id = locked === 'company' ? company : 'none';
+      await page.goto(`/gestor/filiais/${id}?periodo=30dias`);
+      await button(page).click();
+      await expect(dialog(page).getByLabel('Filial', { exact: true })).toHaveCount(0);
+      await expect(dialog(page).locator('input[name="company"]')).toHaveValue(id);
+      await dialog(page).getByLabel('Status atual', { exact: true }).selectOption('NOVO');
+      await expect.poll(() => params(page).get('status')).toBe('NOVO');
+      await ready(page);
+      expect(params(page).get('company')).toBe(id);
+      await page.keyboard.press('Escape');
+      await expect(button(page)).toHaveText('Filtros (1)');
+      await expect(chips(page).getByRole('link', { name: /^Remover filtro Filial:/ })).toHaveCount(
+        0,
+      );
+      await expect(chips(page).getByRole('link')).toHaveCount(1);
+    });
+
   for (const width of [390, 1440])
     test(`Review Focus 2 gestão ${width}px: Personalizado só aplica as duas datas válidas`, async ({
       page,
@@ -786,7 +808,9 @@ test.describe('gestão em gaveta', () => {
       });
       await dialog(page).getByLabel('Período', { exact: true }).selectOption('personalizado');
       await expect(dialog(page).getByLabel('Data inicial')).toBeVisible();
-      await expect(dialog(page).getByRole('alert')).toBeVisible();
+      await expect(dialog(page).getByLabel('Data inicial')).toHaveValue('');
+      await expect(dialog(page).getByLabel('Data final')).toHaveValue('');
+      await expect(dialog(page).getByRole('alert')).toHaveCount(0);
       expect(page.url()).toBe(original);
       await dialog(page).getByLabel('Data inicial').fill('2026-10-31');
       await expect(dialog(page).getByRole('alert')).toBeVisible();
@@ -848,7 +872,7 @@ test.describe('gestão em gaveta', () => {
     await dialog(page).getByLabel('Período', { exact: true }).selectOption('personalizado');
     await expect(dialog(page).getByLabel('Data inicial')).toHaveValue('');
     await expect(dialog(page).getByLabel('Data final')).toHaveValue('');
-    await expect(dialog(page).getByRole('alert')).toBeVisible();
+    await expect(dialog(page).getByRole('alert')).toHaveCount(0);
     release!();
     await expect.poll(() => params(page).get('periodo')).toBe('7dias');
     await ready(page);
@@ -894,12 +918,12 @@ test.describe('gestão em gaveta', () => {
     ).toBeVisible();
   });
 
-  test('aplicar e limpar preservam carteira e parâmetros alheios; chips removem período junto das datas', async ({
+  test('aplicar e limpar descartam aviso e preservam carteira e parâmetros alheios; chips removem período junto das datas', async ({
     page,
   }) => {
     await enter(page, 'manager', '/gestor/chamados');
     await page.goto(
-      `/gestor/chamados?${query()}&carteira=pendentes&ordem=teste&aba=contexto&aviso=outro&pagina=2`,
+      `/gestor/chamados?${query()}&carteira=pendentes&ordem=teste&aba=contexto&aviso=filtro-invalido&pagina=2`,
     );
     await button(page).click();
     await dialog(page).getByLabel('Categoria', { exact: true }).selectOption(category);
@@ -909,10 +933,10 @@ test.describe('gestão em gaveta', () => {
       ['carteira', 'pendentes'],
       ['ordem', 'teste'],
       ['aba', 'contexto'],
-      ['aviso', 'outro'],
     ])
       expect(params(page).get(key)).toBe(value);
     expect(params(page).has('pagina')).toBe(false);
+    expect(params(page).has('aviso')).toBe(false);
     await page.keyboard.press('Escape');
     await chips(page)
       .getByRole('link', { name: /^Remover filtro Período:/ })
@@ -924,7 +948,20 @@ test.describe('gestão em gaveta', () => {
     await dialog(page).getByRole('link', { name: 'Limpar filtros', exact: true }).click();
     await expect
       .poll(() => Object.fromEntries(params(page)))
-      .toEqual({ carteira: 'pendentes', ordem: 'teste', aba: 'contexto', aviso: 'outro' });
+      .toEqual({ carteira: 'pendentes', ordem: 'teste', aba: 'contexto' });
+  });
+
+  test('Limpar filtros descarta aviso obsoleto sem perder carteira', async ({ page }) => {
+    await enter(page, 'manager', '/gestor/chamados');
+    await page.goto(
+      `/gestor/chamados?${query()}&carteira=pendentes&aviso=filtro-invalido&pagina=2`,
+    );
+    await button(page).click();
+    const clear = dialog(page).getByRole('link', { name: 'Limpar filtros', exact: true });
+    const href = new URL((await clear.getAttribute('href'))!, page.url());
+    expect(href.searchParams.has('aviso')).toBe(false);
+    await clear.click();
+    await expect.poll(() => Object.fromEntries(params(page))).toEqual({ carteira: 'pendentes' });
   });
 
   test('GESTOR com equipe e técnico externos mantém o resultado vazio decidido pelo servidor', async ({

@@ -61,9 +61,10 @@ export function ManagementFilters({
   const active = Object.fromEntries(filterKeys.map((key) => [key, search.get(key) || '']));
   if (active.periodo === '30dias') active.periodo = '';
   if (lockedTechnician) active.technician = '';
+  if (lockedCompany) active.company = '';
   const count = countActiveFilters(active, ['inicio', 'fim']);
   const hrefWithout = (keys: string[]) => {
-    const query = buildFilterQuery(search, { drop: [...keys, 'pagina'] });
+    const query = buildFilterQuery(search, { drop: [...keys, 'pagina', 'aviso'] });
     return `${path}${query ? `?${query}` : ''}`;
   };
   const named = <T extends { id: string }>(
@@ -148,7 +149,9 @@ export function ManagementFilters({
         }}
       >
         {Array.from(search)
-          .filter(([key]) => !filterKeys.includes(key) && key !== 'carteira' && key !== 'pagina')
+          .filter(
+            ([key]) => !filterKeys.includes(key) && !['carteira', 'pagina', 'aviso'].includes(key),
+          )
           .map(([key, value], index) => (
             <input key={`${key}-${index}`} type="hidden" name={key} value={value} />
           ))}
@@ -180,7 +183,7 @@ function ManagementFilterFields({
   lockedCompany,
 }: ManagementFilterProps) {
   const [period, setPeriod] = useState(values.periodo || '30dias');
-  const [dateDefaults, setDateDefaults] = useState({ inicio: values.inicio, fim: values.fim });
+  const [dates, setDates] = useState({ inicio: values.inicio || '', fim: values.fim || '' });
   return (
     <div className="drawer-filter-fields">
       <LocationFilter
@@ -197,7 +200,7 @@ function ManagementFilterFields({
           value={period}
           onChange={(e) => {
             setPeriod(e.target.value);
-            setDateDefaults({ inicio: '', fim: '' });
+            setDates({ inicio: '', fim: '' });
           }}
         >
           {Object.entries(presets).map(([k, v]) => (
@@ -216,16 +219,26 @@ function ManagementFilterFields({
               name="inicio"
               type="date"
               required
-              defaultValue={dateDefaults.inicio}
+              value={dates.inicio}
+              onChange={(e) => setDates({ ...dates, inicio: e.target.value })}
             />
           </div>
           <div className="field">
             <label htmlFor="fim">Data final</label>
-            <input id="fim" name="fim" type="date" required defaultValue={dateDefaults.fim} />
+            <input
+              id="fim"
+              name="fim"
+              type="date"
+              required
+              value={dates.fim}
+              onChange={(e) => setDates({ ...dates, fim: e.target.value })}
+            />
           </div>
         </>
       )}
-      <FilterValidationMessage />
+      {period === 'personalizado' && Boolean(dates.inicio || dates.fim) && (
+        <FilterValidationMessage />
+      )}
       <div className="field">
         <label htmlFor="team">Equipe</label>
         <select id="team" name="team" defaultValue={values.team || ''}>
