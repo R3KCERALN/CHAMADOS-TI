@@ -99,7 +99,7 @@ test('fila, contadores e detalhes atualizam sem reload, preservando filtros e ra
   });
   await expect(comment).toHaveValue('Rascunho que precisa permanecer');
   await comment.fill('');
-  await page.goto(`/chamados/${ticket.id}`);
+  await page.goto(`/chamados/${ticket.id}?aba=historico`);
   await service.setSupport(tech, ticket.id, tech2, true);
   await expect(page.locator('.timeline').getByText('Técnico de apoio adicionado')).toBeVisible({
     timeout: 15000,
@@ -112,7 +112,11 @@ test('fila, contadores e detalhes atualizam sem reload, preservando filtros e ra
   await expect(page.locator('.timeline').getByText('Responsável transferido')).toBeVisible({
     timeout: 15000,
   });
-  await service.changeStatus(tech2, ticket.id, { status: 'RESOLVIDO' });
+  await service.changeStatus(tech2, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   await expect(page.locator('.status-RESOLVIDO')).toBeVisible({ timeout: 15000 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
@@ -125,7 +129,26 @@ test('endpoints exigem autenticação/origem; inscrição não aceita terceiro; 
 }) => {
   expect((await request.get('/api/operacao/revisao')).status()).toBe(401);
   expect((await request.get('/api/push/subscriptions')).status()).toBe(401);
+  for (const method of ['POST', 'DELETE']) {
+    expect(
+      (
+        await request.fetch('/api/push/subscriptions', {
+          method,
+          data: 'x'.repeat(256 * 1024 + 1),
+          headers: { 'content-type': 'application/json', Origin: 'http://localhost:3100' },
+        })
+      ).status(),
+    ).toBe(413);
+  }
   const context = await session(browser, tech);
+  expect(
+    (
+      await context.request.post('/api/push/subscriptions', {
+        data: 'x'.repeat(4097),
+        headers: { 'content-type': 'application/json', Origin: 'http://localhost:3100' },
+      })
+    ).status(),
+  ).toBe(413);
   const key = createECDH('prime256v1');
   key.generateKeys();
   const input = {

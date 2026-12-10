@@ -49,6 +49,17 @@ enum EventType {
   COMPLEXIDADE_ALTERADA
   LOCALIZACAO_ALTERADA
   EQUIPE_ALTERADA
+  VEICULO_ALTERADO
+  CONFIRMADO
+  CONFIRMADO_AUTOMATICO
+  CONFIRMACAO_LEMBRETE
+}
+// Confirmation of closure. The CHECK "Ticket_confirmation_check" and the partial index
+// "Ticket_confirmation_pending_idx" live only in the migration (Prisma cannot express them).
+enum TicketConfirmation {
+  PENDENTE
+  CONFIRMADA
+  AUTOMATICA
 }
 enum Complexity {
   BAIXA
@@ -208,11 +219,18 @@ model Ticket {
   events          TicketEvent[]
   comments        TicketComment[]
   stockMovements  StockMovement[]
+  vehicleId String?
+  vehicle Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  confirmationStatus TicketConfirmation?
+  confirmationDueAt DateTime?
+  confirmedAt DateTime?
+  confirmationReminderAt DateTime?
   @@index([organizationId, createdAt])
   @@index([organizationId, resolvedAt])
   @@index([organizationId, status])
   @@index([teamId, status])
   @@index([teamId, createdAt])
+  @@index([vehicleId, createdAt])
   @@index([companyId, createdAt])
   @@index([unitId, createdAt])
   @@index([openedByUserId])
@@ -312,6 +330,7 @@ model Organization {
   stockReviews StockReview[]
   stockAlerts StockAlert[]
   stockItemAudits StockItemAudit[]
+  vehicles Vehicle[]
 }
 model Team {
   id String @id @default(cuid())
@@ -344,6 +363,7 @@ model Company {
   users User[]
   access UserCompanyAccess[]
   tickets Ticket[]
+  vehicles Vehicle[]
   @@unique([organizationId, cnpj])
   @@index([organizationId, active])
 }
@@ -536,4 +556,21 @@ model StockItemAudit {
   action String
   metadata Json?
   createdAt DateTime @default(now())
+}
+// Vehicle: the code CHECK (^[A-Z0-9]{2,10}$), the description length CHECK, the immutable code and the
+// organization/fleet-team triggers live in prisma/migrations/202611180002_vehicles.
+model Vehicle {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  code String
+  description String
+  companyId String?
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  tickets Ticket[]
+  @@unique([organizationId, code])
+  @@index([organizationId, active])
+  @@index([companyId])
 }

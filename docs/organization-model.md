@@ -4,13 +4,15 @@
 
 ```text
 Organization (grupo/cliente da instalação)
-├── Team (equipe técnica: TI e Elétrica)
+├── Team (equipe técnica: TI, Elétrica, Frota e Obras)
+├── Vehicle (veículo da Frota: código “placa ou código” e descrição)
 └── Company (pessoa jurídica / CNPJ; “Filial” nesta interface)
     └── Unit (local físico opcional; “Unidade”)
 
 Ticket
 ├── organizationId
 ├── teamId (obrigatório; equipe atual do chamado)
+├── vehicleId (veículo; obrigatório só na equipe FROTA)
 ├── companyId (obrigatório em novas aberturas; nullable para legado)
 ├── unitId (opcional)
 ├── openedByUserId (User que registrou)
@@ -32,7 +34,7 @@ Não há provisioning público, billing, subdomínios, planos, super-admin ou tr
 
 ## Isolamento
 
-User, Department, Category, Team, Company e Ticket possuem `organizationId` obrigatório. Unit deriva o escopo de Company. Sessões derivam de User; eventos, comentários e apoios derivam de Ticket; auditoria de usuário deriva de seus usuários relacionados. As tabelas de permissões adicionais usam relações reais `UserCompanyAccess` e `UserUnitAccess`, nunca CSV ou JSON de IDs.
+User, Department, Category, Team, Vehicle, Company e Ticket possuem `organizationId` obrigatório. Unit deriva o escopo de Company. Sessões derivam de User; eventos, comentários e apoios derivam de Ticket; auditoria de usuário deriva de seus usuários relacionados. As tabelas de permissões adicionais usam relações reais `UserCompanyAccess` e `UserUnitAccess`, nunca CSV ou JSON de IDs.
 
 O ator é relido no banco em `src/lib/access.ts`. O escopo vem desse ator/sessão, nunca de um `organizationId` enviado no formulário. Consultas de listas, opções, busca de pessoas, detalhes, administração, contadores, SQL analítico e CSV são limitadas à organização. IDs recebidos passam pela validação de pertencimento e papel. TI continua atendendo **todas** as Companies da sua organização, sem limitação por sua localização administrativa. A limitação do técnico é por equipe (seção abaixo).
 
@@ -42,13 +44,17 @@ Não há exclusão física na interface. Desativar Company/Unit mantém referên
 
 ## Equipes
 
-`Team` é uma tabela por organização (`organizationId`, `key` TI ou ELETRICA, `name`, `active`), única por organização e chave. O trigger `Organization_create_teams` (função `create_organization_teams`) cria as equipes “TI” e “Elétrica” em **toda** Organization inserida; a migration `202611100001_teams` também as cria para as organizações existentes. Não há cadastro de equipes na interface.
+`Team` é uma tabela por organização (`organizationId`, `key` TI, ELETRICA, FROTA ou OBRAS, `name`, `active`), única por organização e chave. O trigger `Organization_create_teams` (função `create_organization_teams`) cria as equipes “TI”, “Elétrica”, “Frota” e “Obras” em **toda** Organization inserida; as migrations `202611100001_teams` (TI e Elétrica) e `202611180001_frota_obras_teams` (Frota e Obras) também as criam para as organizações existentes. Não há cadastro de equipes na interface.
 
 - `User.teamId`: obrigatório para o perfil `TI` (exibido como “Técnico”), nulo para ADMIN, GESTOR e FUNCIONARIO.
 - `Ticket.teamId`: obrigatório; os chamados anteriores à migration `202611100002_ticket_teams` foram atribuídos à TI, sem reescrever eventos. `Category.teamId` define a equipe da categoria, e o nome é único por organização e equipe.
 - Triggers de fronteira (`enforce_organization_boundary`) rejeitam equipe, usuário, chamado ou categoria de organizações diferentes. A equipe sempre vem do banco/servidor (da escolha validada na organização do ator), nunca de um `organizationId` do cliente.
 - Escopo de leitura: ADMIN vê tudo; técnico vê chamados da própria equipe e os de outra equipe em que consta em `TicketParticipant`; o responsável principal é ADMIN ou da equipe do chamado. Detalhe, notificações, comentário, classificação, localização, busca (inclusive por número), contadores e avisos respeitam esse escopo.
-- Mudar o chamado de equipe gera o evento `EQUIPE_ALTERADA` e devolve o chamado a NOVO, sem responsável e sem categoria; os apoios permanecem.
+- Mudar o chamado de equipe gera o evento `EQUIPE_ALTERADA` e devolve o chamado a NOVO, sem responsável e sem categoria; os apoios permanecem. O veículo também é limpo (ver Veículos).
+
+## Veículos
+
+`Vehicle` é por organização (`organizationId`, `code`, `description`, `active`), com `code` (“placa ou código”) único por organização e imutável; a descrição tem até 40 caracteres. O cadastro é só do ADMIN, em `/admin/veiculos`, e o veículo só é desativado. `Ticket.vehicleId` é obrigatório para chamados da equipe FROTA na abertura e nulo nas demais equipes; o trigger de fronteira rejeita veículo de outra organização ou em chamado que não seja da Frota. Mover o chamado para a Frota o deixa sem veículo e sair dela limpa o veículo. TI/ADMIN corrigem o veículo com o evento `VEICULO_ALTERADO` (metadata com os ids anterior e novo), e um chamado da Frota não pode ser resolvido sem veículo. O histórico por veículo fica em `/gestor/veiculos`, só para ADMIN e GESTOR; o GESTOR não tem link para o detalhe do chamado.
 
 ## Usuários e locais autorizados
 

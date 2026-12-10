@@ -1,67 +1,58 @@
+import { LIVE_POLL_MS } from '@/lib/config';
 import { TicketMaterials } from '@/components/stock/ticket-materials';
 import { LiveUpdates } from '@/components/live-updates';
 import { operationalRevision } from '@/lib/live-updates';
-import { Fragment } from 'react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import {
-  ArrowLeft,
-  Clock3,
-  MessageSquareText,
-  UserRound,
-  CheckCircle2,
-  Plus,
-  ArrowRightLeft,
-} from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { getTicket } from '@/lib/services';
 import { db } from '@/lib/db';
 import { locationOptions } from '@/lib/organization-service';
-import { LocationFields } from '@/components/location-fields';
-import { organizationLabels as labels } from '@/lib/organization-labels';
-import { formatCnpj } from '@/lib/cnpj';
+import { vehicleOptions, vehicleLabel } from '@/lib/vehicle-service';
 import { AppError } from '@/lib/errors';
-import { ticketAction } from '@/app/actions';
-import { ActionForm, FieldError, Submit } from '@/components/form';
-import { Pagination } from '@/components/pagination';
-import { Status } from '@/components/tickets';
-import {
-  formatDate,
-  eventLabels,
-  impactLabels,
-  waitingLabels,
-  ticketNumber,
-  statusLabels,
-  complexityLabels,
-} from '@/lib/labels';
-// Team ids are stored in the event metadata; the names come from the organization's teams.
-function teamMove(metadata: unknown, names: Map<string, string>) {
-  if (!metadata || typeof metadata !== 'object') return null;
-  const { previousTeamId, nextTeamId } = metadata as Record<string, unknown>;
-  const name = (teamId: unknown) =>
-    (typeof teamId === 'string' && names.get(teamId)) || 'outra equipe';
-  return `de ${name(previousTeamId)} para ${name(nextTeamId)}`;
+import { confirmationDaysLeft, needsRequesterConfirmation } from '@/lib/confirmation';
+import { ConfirmationBanner } from '@/components/ticket-detail/confirmation-banner';
+import { DescriptionPanel } from '@/components/ticket-detail/description-panel';
+import { ActionBar } from '@/components/ticket-detail/action-bar';
+import { MoreActions } from '@/components/ticket-detail/more-actions';
+import { SummaryAside } from '@/components/ticket-detail/summary-aside';
+import { actionBarKind } from '@/lib/ticket-action';
+import { PrimaryActions } from '@/components/ticket-detail/primary-actions';
+import { CommentsPanel } from '@/components/ticket-detail/comments-panel';
+import { HistoryPanel } from '@/components/ticket-detail/history-panel';
+import { ContextPanel } from '@/components/ticket-detail/context-panel';
+import { DataFormsPanel } from '@/components/ticket-detail/data-forms-panel';
+import { TeamPanel } from '@/components/ticket-detail/team-panel';
+import { TicketHeader } from '@/components/ticket-detail/header';
+import { TabsNav } from '@/components/ticket-detail/tabs-nav';
+import { parseTicketTab, ticketTabs } from '@/lib/ticket-tabs';
+import { organizationLabels } from '@/lib/organization-labels';
+// Vehicle ids are stored in the event metadata; the codes come from one batched lookup.
+function vehicleIdsOf(metadata: unknown) {
+  if (!metadata || typeof metadata !== 'object') return [];
+  const { previousVehicleId, nextVehicleId } = metadata as Record<string, unknown>;
+  return [previousVehicleId, nextVehicleId].filter((v): v is string => typeof v === 'string');
 }
-function Hidden({ id, intent }: { id: string; intent: string }) {
-  return (
-    <>
-      <input type="hidden" name="ticketId" value={id} />
-      <input type="hidden" name="intent" value={intent} />
-    </>
-  );
-}
+
 export default async function TicketPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ criado?: string; eventos?: string; comentarios?: string }>;
+  searchParams: Promise<{
+    criado?: string;
+    eventos?: string;
+    comentarios?: string;
+    aba?: string | string[];
+  }>;
 }) {
   const user = await requireUser();
   if (user.role === 'GESTOR') redirect('/gestor');
   const revision = await operationalRevision(user.id);
   const { id } = await params;
   const search = await searchParams;
+  const tab = parseTicketTab(search.aba, user.role);
   const eventsPage = Math.max(1, Number(search.eventos) || 1),
     commentsPage = Math.max(1, Number(search.comentarios) || 1);
   const ticket = await getTicket(user.id, id, eventsPage, commentsPage).catch((error) => {
@@ -69,499 +60,284 @@ export default async function TicketPage({
     throw error;
   });
   const tech = ['TI', 'ADMIN'].includes(user.role);
-  const companies = tech ? await locationOptions(user.id) : [];
+  const companies = tech && tab === 'detalhes' ? await locationOptions(user.id) : [];
   const manage = user.role === 'ADMIN' || (user.role === 'TI' && ticket.assigneeId === user.id);
   const editable = manage && !!ticket.assigneeId && ticket.status !== 'RESOLVIDO';
   // Only the ticket's team (or an ADMIN) can claim; a support technician of the other team cannot.
   const canClaim = user.role === 'ADMIN' || (user.role === 'TI' && user.teamId === ticket.teamId);
-  const [technicians, supportCandidates] = editable
-    ? await Promise.all([
-        // Principal: an ADMIN or a technician of the ticket's team.
-        db.user.findMany({
-          where: {
-            organizationId: user.organizationId,
-            active: true,
-            id: { not: ticket.assigneeId! },
-            OR: [{ role: 'ADMIN' }, { role: 'TI', teamId: ticket.teamId }],
-          },
-          select: { id: true, name: true },
-          orderBy: { name: 'asc' },
-        }),
-        // Support: any active technician of the organization, from either team.
-        db.user.findMany({
-          where: {
-            organizationId: user.organizationId,
-            role: 'TI',
-            active: true,
-            id: { not: ticket.assigneeId! },
-          },
-          select: { id: true, name: true, team: { select: { name: true } } },
-          orderBy: { name: 'asc' },
-        }),
-      ])
-    : [[], []];
+  const [technicians, supportCandidates] =
+    editable && tab === 'atendimento'
+      ? await Promise.all([
+          // Principal: an ADMIN or a technician of the ticket's team.
+          db.user.findMany({
+            where: {
+              organizationId: user.organizationId,
+              active: true,
+              id: { not: ticket.assigneeId! },
+              OR: [{ role: 'ADMIN' }, { role: 'TI', teamId: ticket.teamId }],
+            },
+            select: { id: true, name: true },
+            orderBy: { name: 'asc' },
+          }),
+          // Support: any active technician of the organization, from either team.
+          db.user.findMany({
+            where: {
+              organizationId: user.organizationId,
+              role: 'TI',
+              active: true,
+              id: { not: ticket.assigneeId! },
+            },
+            select: { id: true, name: true, team: { select: { name: true } } },
+            orderBy: { name: 'asc' },
+          }),
+        ])
+      : [[], []];
   const available = supportCandidates.filter(
     (t) => !ticket.participants.some((p) => p.userId === t.id),
   );
   const created = search.criado;
-  // Also for the requester: the timeline shows the team move by name.
-  const teams = await db.team.findMany({
-    where: { organizationId: user.organizationId },
-    select: { id: true, name: true, active: true },
+  // Only the requester answers the confirmation; technicians and ADMIN just see the deadline.
+  const pending = ticket.status === 'RESOLVIDO' && ticket.confirmationStatus === 'PENDENTE';
+  const renderedAt = new Date();
+  // After the deadline the click returns 409 until the sweep closes the ticket.
+  const awaitingMe =
+    pending &&
+    ticket.requesterId === user.id &&
+    !!ticket.confirmationDueAt &&
+    ticket.confirmationDueAt > renderedAt;
+  const confirmationDeadline = pending && !awaitingMe && tech ? ticket.confirmationDueAt : null;
+  const willConfirm = needsRequesterConfirmation({
+    requesterId: ticket.requesterId,
+    requesterActive: ticket.requester?.active,
+    requesterRole: ticket.requester?.role,
+    actorId: user.id,
   });
+  const daysLeft = ticket.confirmationDueAt ? confirmationDaysLeft(ticket.confirmationDueAt) : 1;
+  // Also for the requester: the timeline shows the team move by name.
+  const teams =
+    tab !== 'detalhes'
+      ? await db.team.findMany({
+          where: { organizationId: user.organizationId },
+          select: { id: true, name: true, active: true },
+        })
+      : [];
   const teamNames = new Map(teams.map((t) => [t.id, t.name]));
   // The principal or an ADMIN can send an unresolved ticket to the other (active) team.
-  const moveTarget =
+  const moveTargets =
     manage && ticket.status !== 'RESOLVIDO'
-      ? teams.find((t) => t.active && t.id !== ticket.teamId)
-      : undefined;
-  const categories = tech
-    ? await db.category.findMany({
-        where: {
-          organizationId: user.organizationId,
-          teamId: ticket.teamId,
-          OR: [{ active: true }, ...(ticket.categoryId ? [{ id: ticket.categoryId }] : [])],
-        },
-        orderBy: { name: 'asc' },
-      })
-    : [];
+      ? teams.filter((t) => t.active && t.id !== ticket.teamId)
+      : [];
+  const isFleet = ticket.team.key === 'FROTA';
+  const showVehicleNotice = !ticket.vehicle && ticket.status !== 'RESOLVIDO';
+  // Whoever can reclassify can also fix the vehicle, while the ticket is not resolved.
+  const canSetVehicle = tech && isFleet && ticket.status !== 'RESOLVIDO';
+  const vehicleChoices =
+    canSetVehicle && tab === 'detalhes'
+      ? [
+          ...(await vehicleOptions(user.id)),
+          // The current vehicle stays visible and selectable even after it was deactivated.
+          ...(ticket.vehicle && !ticket.vehicle.active ? [ticket.vehicle] : []),
+        ].map((v) => ({ id: v.id, code: v.code, label: vehicleLabel(v) }))
+      : [];
+  const eventVehicleIds = [...new Set(ticket.events.flatMap((e) => vehicleIdsOf(e.metadata)))];
+  const vehicleCodes = new Map(
+    (tab === 'historico' && eventVehicleIds.length
+      ? await db.vehicle.findMany({
+          where: { organizationId: user.organizationId, id: { in: eventVehicleIds } },
+          select: { id: true, code: true },
+        })
+      : []
+    ).map((v) => [v.id, v.code]),
+  );
+  const categories =
+    tech && tab === 'detalhes'
+      ? await db.category.findMany({
+          where: {
+            organizationId: user.organizationId,
+            teamId: ticket.teamId,
+            OR: [{ active: true }, ...(ticket.categoryId ? [{ id: ticket.categoryId }] : [])],
+          },
+          orderBy: { name: 'asc' },
+        })
+      : [];
+  const contextPanel = (
+    <ContextPanel
+      company={
+        ticket.company
+          ? { displayName: ticket.company.displayName, cnpj: ticket.company.cnpj }
+          : null
+      }
+      unit={ticket.unit ? { name: ticket.unit.name } : null}
+      teamName={ticket.team.name}
+      openedByName={ticket.openedByUser?.name ?? null}
+      requesterName={ticket.requesterName}
+      requesterId={ticket.requesterId}
+      departmentName={ticket.department?.name ?? null}
+    />
+  );
+  const teamPanel = (
+    <TeamPanel
+      assigneeName={ticket.assignee?.name ?? null}
+      startedAt={ticket.startedAt}
+      participants={ticket.participants.map(({ userId, user: { name, active } }) => ({
+        userId,
+        user: { name, active },
+      }))}
+    />
+  );
   return (
-    <>
-      <LiveUpdates initialRevision={revision} />
+    <div
+      className={`ticket-detail-page${actionBarKind({ status: ticket.status, canClaim, editable }) ? ' has-action-bar' : ''}`}
+    >
+      <LiveUpdates initialRevision={revision} intervalMs={LIVE_POLL_MS} />
       <Link href="/chamados" className="back-link">
         <ArrowLeft size={17} />
         Voltar aos chamados
       </Link>
-      <div className="page-heading">
-        <div>
-          <span className="eyebrow">
-            {ticketNumber(ticket.number)} <span className="separator">/</span>{' '}
-            {ticket.origin === 'ATENDIMENTO_RAPIDO' ? 'ATENDIMENTO RÁPIDO' : 'CHAMADO'}{' '}
-            <span className="separator">/</span> EQUIPE {ticket.team.name.toUpperCase()}
-          </span>
-          <h1>Detalhes do atendimento</h1>
-          <p>Aberto em {formatDate(ticket.createdAt)}</p>
-        </div>
-        <Status status={ticket.status} />
-      </div>
+      <TicketHeader ticket={ticket} />
+      <ActionBar id={id} status={ticket.status} canClaim={canClaim} editable={editable} />
       {created && (
         <p className="notice success" role="status">
           Chamado registrado com sucesso. Você pode acompanhar cada etapa aqui.
         </p>
       )}
-      <div className="detail-grid">
-        <div className="detail-main">
-          <section className="panel padded">
-            <div className="section-title">
-              <MessageSquareText size={19} />
-              <h2>O que precisamos resolver</h2>
-            </div>
-            <p className="ticket-impact">
-              <span>Impacto informado</span>
-              <strong className={ticket.impact === 'BLOQUEADO' ? 'danger-text' : ''}>
-                {impactLabels[ticket.impact]}
-              </strong>
-            </p>
-            <p className="description">{ticket.description}</p>
-            {ticket.waitingReason && (
-              <div className="waiting-note">
-                <Clock3 size={18} />
-                <div>
-                  <strong>Aguardando: {waitingLabels[ticket.waitingReason]}</strong>
-                  {ticket.waitingNote && <p>{ticket.waitingNote}</p>}
-                </div>
-              </div>
-            )}
-            {ticket.resolvedAt && (
-              <p className="resolved-note">
-                <CheckCircle2 size={18} />
-                Resolvido em {formatDate(ticket.resolvedAt)}
-              </p>
-            )}
-          </section>
-          {tech && ((ticket.status === 'NOVO' && canClaim) || editable) && (
-            <section className="panel padded primary-actions">
-              <div className="section-title">
-                <ArrowRightLeft size={19} />
-                <h2>Próximo passo</h2>
-              </div>
-              {ticket.status === 'NOVO' && canClaim && (
-                <ActionForm action={ticketAction}>
-                  <Hidden id={id} intent="claim" />
-                  <Submit>Assumir chamado</Submit>
-                </ActionForm>
-              )}
-              {editable && ticket.status === 'AGUARDANDO' && (
-                <ActionForm action={ticketAction}>
-                  <Hidden id={id} intent="status" />
-                  <input type="hidden" name="status" value="EM_ATENDIMENTO" />
-                  <Submit>Retomar atendimento</Submit>
-                </ActionForm>
-              )}
-              {editable && ticket.status === 'EM_ATENDIMENTO' && (
-                <details className="action-details">
-                  <summary>Colocar em aguardando</summary>
-                  <ActionForm action={ticketAction}>
-                    <Hidden id={id} intent="status" />
-                    <input type="hidden" name="status" value="AGUARDANDO" />
-                    <div className="field">
-                      <label htmlFor="waitingReason">Motivo da espera</label>
-                      <select id="waitingReason" name="waitingReason" required defaultValue="">
-                        <option value="" disabled>
-                          Selecione o motivo
-                        </option>
-                        {Object.entries(waitingLabels).map(([key, label]) => (
-                          <option key={key} value={key}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field">
-                      <label htmlFor="waiting-note">Detalhes da espera</label>
-                      <textarea
-                        id="waiting-note"
-                        name="note"
-                        rows={2}
-                        maxLength={1000}
-                        placeholder="Obrigatório para outro motivo"
-                      />
-                    </div>
-                    <Submit className="button secondary">Confirmar espera</Submit>
-                  </ActionForm>
-                </details>
-              )}
+      {awaitingMe && <ConfirmationBanner id={id} daysLeft={daysLeft} />}
+      <TabsNav ticketId={id} active={tab} tabs={ticketTabs(user.role)} counts={ticket._count} />
+      <div className="ticket-tab-content">
+        {tab === 'atendimento' && (
+          <div className={tech ? 'ticket-atendimento-layout' : undefined}>
+            <div className="ticket-atendimento-main">
+              <DescriptionPanel
+                impact={ticket.impact}
+                vehicleLabel={ticket.vehicle ? vehicleLabel(ticket.vehicle) : null}
+                vehicleActive={ticket.vehicle?.active ?? null}
+                description={ticket.description}
+                waitingReason={ticket.waitingReason}
+                waitingNote={ticket.waitingNote}
+                resolvedAt={ticket.resolvedAt}
+                confirmationDeadline={confirmationDeadline}
+              />
               {editable && (
+                <PrimaryActions
+                  id={id}
+                  status={ticket.status}
+                  editable={editable}
+                  complexity={ticket.complexity}
+                  willConfirm={willConfirm}
+                  needsVehicle={editable && isFleet && showVehicleNotice}
+                />
+              )}
+              {tech && (
+                <MoreActions
+                  id={id}
+                  editable={editable}
+                  technicians={technicians}
+                  moveTargets={moveTargets.map(({ id, name }) => ({ id, name }))}
+                  isFleet={isFleet}
+                  participants={ticket.participants}
+                  available={available}
+                />
+              )}
+              <CommentsPanel
+                id={id}
+                comments={ticket.comments.map(({ id, author, createdAt, content }) => ({
+                  id,
+                  author,
+                  createdAt,
+                  content,
+                }))}
+                total={ticket._count.comments}
+                search={{ ...search, aba: tab }}
+                commentsPage={commentsPage}
+              />
+              {!tech && (
                 <>
-                  <details className="action-details">
-                    <summary className="resolve-summary">
-                      <CheckCircle2 size={17} />
-                      Resolver chamado
-                    </summary>
-                    <ActionForm action={ticketAction}>
-                      <Hidden id={id} intent="status" />
-                      <input type="hidden" name="status" value="RESOLVIDO" />
-                      <div className="field">
-                        <label htmlFor="resolution">Como foi resolvido? (opcional)</label>
-                        <textarea id="resolution" name="note" rows={3} maxLength={1000} />
-                      </div>
-                      <p className="muted small">O solicitante verá o chamado como resolvido.</p>
-                      <Submit>Confirmar resolução</Submit>
-                    </ActionForm>
-                  </details>
-                  <details className="action-details">
-                    <summary>Transferir responsável</summary>
-                    <ActionForm action={ticketAction}>
-                      <Hidden id={id} intent="assign" />
-                      <div className="field">
-                        <label htmlFor="assign-user">Novo responsável principal</label>
-                        <select id="assign-user" name="userId" required defaultValue="">
-                          <option value="" disabled>
-                            Selecione um técnico
-                          </option>
-                          {technicians.map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <Submit className="button secondary">Transferir chamado</Submit>
-                    </ActionForm>
-                  </details>
+                  {contextPanel}
+                  {teamPanel}
                 </>
               )}
-              {moveTarget && (
-                <details className="action-details">
-                  <summary>Mudar de equipe</summary>
-                  <ActionForm action={ticketAction}>
-                    <Hidden id={id} intent="team-move" />
-                    <input type="hidden" name="teamId" value={moveTarget.id} />
-                    <p className="muted small">
-                      O chamado volta como novo, sem responsável, para a equipe {moveTarget.name}. A
-                      categoria técnica é limpa e os técnicos de apoio continuam.
-                    </p>
-                    <Submit className="button secondary">Mover para {moveTarget.name}</Submit>
-                  </ActionForm>
-                </details>
-              )}
-            </section>
-          )}
-          <section className="panel padded">
-            <div className="section-title">
-              <MessageSquareText size={19} />
-              <h2>
-                Comentários <span className="count-pill">{ticket._count.comments}</span>
-              </h2>
             </div>
-            <div className="comments">
-              {ticket.comments.length ? (
-                ticket.comments.map((comment) => (
-                  <article className="comment" key={comment.id}>
-                    <div className="comment-header">
-                      <strong>{comment.author.name}</strong>
-                      <time dateTime={comment.createdAt.toISOString()}>
-                        {formatDate(comment.createdAt)}
-                      </time>
-                    </div>
-                    <p>{comment.content}</p>
-                  </article>
-                ))
-              ) : (
-                <p className="muted small">
-                  Alguma informação a acrescentar? Deixe um comentário para o atendimento.
-                </p>
-              )}
-            </div>
-            <Pagination
-              path={`/chamados/${id}`}
-              params={search}
-              page={commentsPage}
-              total={ticket._count.comments}
-              size={20}
-              keyName="comentarios"
-            />
-            <ActionForm action={ticketAction}>
-              <Hidden id={id} intent="comment" />
-              <div className="field">
-                <label htmlFor="content">Adicionar comentário</label>
-                <textarea
-                  id="content"
-                  name="content"
-                  rows={3}
-                  maxLength={3000}
-                  required
-                  placeholder="Compartilhe uma atualização ou detalhe importante…"
-                />
-              </div>
-              <Submit className="button secondary">Enviar comentário</Submit>
-            </ActionForm>
-          </section>
-          <section className="panel padded">
-            <div className="section-title">
-              <Clock3 size={19} />
-              <h2>Histórico do chamado</h2>
-            </div>
-            <ol className="timeline">
-              {ticket.events.map((event) => (
-                <li key={event.id}>
-                  <span
-                    className={`timeline-dot ${event.type === 'RESOLVIDO' ? 'completed' : ''}`}
-                  />
-                  <div>
-                    <strong>
-                      {event.type === 'CRIADO' && ticket.origin === 'ATENDIMENTO_RAPIDO'
-                        ? `Atendimento rápido registrado por ${event.actor.name}`
-                        : eventLabels[event.type]}
-                    </strong>
-                    {event.targetUser && (
-                      <span className="event-target"> · {event.targetUser.name}</span>
-                    )}
-                    <p>
-                      {event.actor.name} <span>·</span>{' '}
-                      <time dateTime={event.createdAt.toISOString()}>
-                        {formatDate(event.createdAt)}
-                      </time>
-                    </p>
-                    {event.type === 'EQUIPE_ALTERADA' && (
-                      <p className="event-detail">{teamMove(event.metadata, teamNames)}</p>
-                    )}
-                    {event.fromStatus && event.toStatus && event.fromStatus !== event.toStatus && (
-                      <p className="event-detail">
-                        {statusLabels[event.fromStatus]} → {statusLabels[event.toStatus]}
-                      </p>
-                    )}
-                    {event.waitingReason && (
-                      <p className="event-detail">{waitingLabels[event.waitingReason]}</p>
-                    )}
-                    {event.type === 'CATEGORIA_ALTERADA' && (
-                      <p className="event-detail">
-                        {event.previousCategory?.name || 'Sem categoria'} →{' '}
-                        {event.nextCategory?.name || 'Sem categoria'}
-                      </p>
-                    )}
-                    {event.type === 'COMPLEXIDADE_ALTERADA' && (
-                      <p className="event-detail">
-                        {event.previousComplexity
-                          ? complexityLabels[event.previousComplexity]
-                          : 'Não classificada'}{' '}
-                        →{' '}
-                        {event.nextComplexity
-                          ? complexityLabels[event.nextComplexity]
-                          : 'Não classificada'}
-                      </p>
-                    )}
-                    {event.note && <p className="event-note">{event.note}</p>}
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <Pagination
-              path={`/chamados/${id}`}
-              params={search}
-              page={eventsPage}
-              total={ticket._count.events}
-              size={30}
-              keyName="eventos"
-            />
-          </section>
-        </div>
-        <aside className="detail-aside">
-          <section className="panel padded ticket-context">
-            <div className="section-title">
-              <UserRound size={19} />
-              <h2>Contexto do chamado</h2>
-            </div>
-            <div className="ticket-facts">
-              <div>
-                <span>{labels.company}</span>
-                <strong>
-                  {ticket.company?.displayName || labels.noCompany}
-                  {ticket.unit && ` · ${ticket.unit.name}`}
-                </strong>
-                {ticket.company && <small>CNPJ {formatCnpj(ticket.company.cnpj)}</small>}
-              </div>
-              <div>
-                <span>Equipe</span>
-                <strong>{ticket.team.name}</strong>
-              </div>
-              <div>
-                <span>Registrado por</span>
-                <strong>{ticket.openedByUser?.name || 'Não registrado (legado)'}</strong>
-              </div>
-              <div>
-                <span>Solicitante</span>
-                <strong>{ticket.requesterName}</strong>
-                {!ticket.requesterId && <small>Solicitante informado manualmente</small>}
-              </div>
-              <div>
-                <span>Setor na abertura</span>
-                <strong>{ticket.department?.name || 'Sem setor'}</strong>
-              </div>
-            </div>
-          </section>
-          {tech && (
-            <section className="panel padded">
-              <h2>Localização</h2>
-              <ActionForm action={ticketAction}>
-                <input type="hidden" name="ticketId" value={id} />
-                <input type="hidden" name="intent" value="location" />
-                {/* Key the fields, not the form: refreshed values replace stale ones and the
-                    form keeps its success message. */}
-                <LocationFields
-                  key={`location-${ticket.companyId}-${ticket.unitId}`}
-                  companies={companies}
-                  initialCompanyId={ticket.companyId}
-                  initialUnitId={ticket.unitId}
-                />
-                <Submit className="button secondary">Corrigir localização</Submit>
-              </ActionForm>
-              <h2>Classificação técnica</h2>
-              <p className="muted small">
-                Opcional. Não altera o impacto informado pelo solicitante.
-              </p>
-              <ActionForm action={ticketAction}>
-                <Hidden id={id} intent="classify" />
-                <Fragment key={`classify-${ticket.categoryId}-${ticket.complexity}`}>
-                  <div className="field">
-                    <label htmlFor="technical-category">Categoria técnica</label>
-                    <select
-                      id="technical-category"
-                      name="categoryId"
-                      defaultValue={ticket.categoryId || ''}
-                      aria-describedby="categoryId-error"
-                    >
-                      <option value="">Sem categoria</option>
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                          {!c.active ? ' (inativa)' : ''}
-                        </option>
-                      ))}
-                    </select>
-                    <FieldError name="categoryId" id="categoryId-error" />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="technical-complexity">Complexidade operacional</label>
-                    <select
-                      id="technical-complexity"
-                      name="complexity"
-                      defaultValue={ticket.complexity || ''}
-                      aria-describedby="complexity-error"
-                    >
-                      <option value="">Não classificada</option>
-                      {Object.entries(complexityLabels).map(([key, label]) => (
-                        <option key={key} value={key}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                    <FieldError name="complexity" id="complexity-error" />
-                  </div>
-                </Fragment>
-                <Submit className="button secondary">Salvar classificação</Submit>
-              </ActionForm>
-            </section>
-          )}
-          <section className="panel padded">
-            <div className="section-title">
-              <UserRound size={19} />
-              <h2>Equipe de atendimento</h2>
-            </div>
-            <span className="eyebrow">RESPONSÁVEL PRINCIPAL</span>
-            <p className="assignee-name">{ticket.assignee?.name || 'Aguardando atribuição'}</p>
-            {ticket.startedAt && (
-              <p className="muted small">Iniciado em {formatDate(ticket.startedAt)}</p>
+            {tech && (
+              <SummaryAside
+                assigneeName={ticket.assignee?.name ?? null}
+                participants={ticket.participants}
+                companyName={ticket.company?.displayName ?? null}
+                unitName={ticket.unit?.name ?? null}
+                requesterName={ticket.requesterName}
+                teamName={ticket.team.name}
+              />
             )}
-            <div className="support-block">
-              <span className="eyebrow">TÉCNICOS DE APOIO</span>
-              {ticket.participants.length ? (
-                ticket.participants.map((participant) => (
-                  <div className="support-person" key={participant.userId}>
-                    <span>
-                      {participant.user.name}
-                      {!participant.user.active && <small> (inativo)</small>}
-                    </span>
-                    {editable && (
-                      <ActionForm action={ticketAction} className="compact-form">
-                        <Hidden id={id} intent="support-remove" />
-                        <input type="hidden" name="userId" value={participant.userId} />
-                        <Submit className="button subtle small-button">Remover</Submit>
-                      </ActionForm>
-                    )}
-                  </div>
-                ))
-              ) : (
-                <p className="muted small">Nenhum técnico de apoio.</p>
-              )}
-            </div>
-            {editable && (
-              <ActionForm action={ticketAction}>
-                <Hidden id={id} intent="support-add" />
-                <div className="field">
-                  <label htmlFor="support-user">Adicionar apoio</label>
-                  <select id="support-user" name="userId" required defaultValue="">
-                    <option value="" disabled>
-                      Selecione um técnico
-                    </option>
-                    {available.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.team ? `${t.name} · ${t.team.name}` : t.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <Submit className="button secondary">
-                  <Plus size={16} />
-                  Adicionar apoio
-                </Submit>
-              </ActionForm>
+          </div>
+        )}
+        {tab === 'historico' && (
+          <HistoryPanel
+            id={id}
+            events={ticket.events.map(
+              ({
+                id,
+                type,
+                actor,
+                targetUser,
+                createdAt,
+                metadata,
+                fromStatus,
+                toStatus,
+                waitingReason,
+                previousComplexity,
+                nextComplexity,
+                note,
+                previousCategory,
+                nextCategory,
+              }) => ({
+                id,
+                type,
+                actor,
+                targetUser,
+                createdAt,
+                metadata,
+                fromStatus,
+                toStatus,
+                waitingReason,
+                previousComplexity,
+                nextComplexity,
+                note,
+                previousCategory: previousCategory ? { name: previousCategory.name } : null,
+                nextCategory: nextCategory ? { name: nextCategory.name } : null,
+              }),
             )}
-          </section>
-          <p className="aside-note">Cada atualização fica registrada no histórico deste chamado.</p>
-        </aside>
+            origin={ticket.origin}
+            teamNames={teamNames}
+            vehicleCodes={vehicleCodes}
+            search={{ ...search, aba: tab }}
+            eventsPage={eventsPage}
+            total={ticket._count.events}
+          />
+        )}
+        {tab === 'detalhes' && tech && (
+          <>
+            {contextPanel}
+            {teamPanel}
+            <DataFormsPanel
+              id={id}
+              companyId={ticket.companyId}
+              unitId={ticket.unitId}
+              companies={companies}
+              locationLabel={`${ticket.company?.displayName || organizationLabels.noCompany}${ticket.unit ? ` · ${ticket.unit.name}` : ''}`}
+              showVehicleSection={
+                isFleet && (canSetVehicle || (!ticket.vehicle && ticket.status !== 'RESOLVIDO'))
+              }
+              showVehicleNotice={showVehicleNotice}
+              canSetVehicle={canSetVehicle}
+              vehicleId={ticket.vehicleId}
+              vehicleChoices={vehicleChoices}
+              categoryId={ticket.categoryId}
+              complexity={ticket.complexity}
+              categories={categories.map(({ id, name, active }) => ({ id, name, active }))}
+            />
+            <TicketMaterials actorId={user.id} ticketId={id} />
+          </>
+        )}
       </div>
-      {tech && <TicketMaterials actorId={user.id} ticketId={id} />}
-    </>
+    </div>
   );
 }

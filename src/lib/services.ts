@@ -7,7 +7,14 @@ import { resolveLocation, validateUserLocations } from './organization-service';
 import { AppError } from './errors';
 import { requireTeam } from './teams';
 import { hashPassword, passwordChangeThrottleKey, publicUserSelect } from './auth-service';
-import { userSchema, ticketSchema, statusSchema, passwordSchema } from './validation';
+import {
+  userSchema,
+  ticketSchema,
+  statusSchema,
+  passwordSchema,
+  rejectionSchema,
+} from './validation';
+import { confirmationDueAt, needsRequesterConfirmation } from './confirmation';
 import type { Prisma, Role, Ticket } from '@/generated/prisma/client';
 type Tx = Prisma.TransactionClient;
 const techRoles: Role[] = ['TI', 'ADMIN'];
@@ -221,6 +228,16 @@ export async function resetPassword(actorId: string, userId: string, password: s
     await tx.loginThrottle.deleteMany({ where: { key: passwordChangeThrottleKey(userId) } });
   });
 }
+// A vehicle must be active and belong to the actor's organization; the database trigger separately
+// restricts vehicles to Frota tickets and to the ticket's organization.
+async function requireActiveVehicle(tx: Tx, organizationId: string, vehicleId: string) {
+  const vehicle = await tx.vehicle.findFirst({
+    where: { id: vehicleId, organizationId, active: true },
+    select: { id: true },
+  });
+  if (!vehicle) throw new AppError('Selecione um veículo ativo.');
+  return vehicle.id;
+}
 export async function createTicket(actorId: string, input: unknown, requesterId?: string) {
   const data = ticketSchema.parse(input);
   return db.$transaction(async (tx) => {
@@ -251,6 +268,11 @@ export async function createTicket(actorId: string, input: unknown, requesterId?
       quick && user.role === 'TI'
         ? await requireTeam(tx, user.organizationId, user.teamId)
         : await requireTeam(tx, user.organizationId, data.teamId);
+    let vehicleId: string | null = null;
+    if (team.key === 'FROTA') {
+      if (!data.vehicleId) throw new AppError('Selecione o veículo.');
+      vehicleId = await requireActiveVehicle(tx, user.organizationId, data.vehicleId);
+    } else if (data.vehicleId) throw new AppError('Veículo só se aplica à equipe Frota.');
     const occurredAt = new Date();
     const ticket = await tx.ticket.create({
       data: {
@@ -258,6 +280,7 @@ export async function createTicket(actorId: string, input: unknown, requesterId?
         impact: data.impact,
         organizationId: user.organizationId,
         teamId: team.id,
+        vehicleId,
         ...location,
         openedByUserId: user.id,
         requesterId: requester?.id || null,
@@ -277,7 +300,7 @@ export async function createTicket(actorId: string, input: unknown, requesterId?
         type: 'CRIADO',
         createdAt: occurredAt,
         toStatus: ticket.status,
-        metadata: { origin: ticket.origin, requesterName: ticket.requesterName },
+        metadata: { origin: ticket.origin, requesterName: ticket.requesterName, vehicleId },
       },
     });
     if (quick)
@@ -326,13 +349,14 @@ export async function getTicket(
   const ticket = await db.ticket.findUnique({
     where: { id: ticketId, organizationId: user.organizationId },
     include: {
-      requester: { select: { id: true, name: true } },
+      requester: { select: { id: true, name: true, active: true, role: true } },
       openedByUser: { select: { id: true, name: true } },
       company: true,
       unit: true,
       department: true,
       category: true,
       team: { select: { id: true, key: true, name: true } },
+      vehicle: { select: { id: true, code: true, description: true, active: true } },
       _count: { select: { events: true, comments: true } },
       assignee: { select: { id: true, name: true } },
       participants: { include: { user: { select: { id: true, name: true, active: true } } } },
@@ -543,7 +567,36 @@ export async function changeStatus(actorId: string, ticketId: string, input: unk
       throw new AppError('Informe o motivo da espera.');
     if (data.status === 'AGUARDANDO' && data.waitingReason === 'OUTRO' && !data.note)
       throw new AppError('Descreva o motivo da espera.');
+    // A Frota ticket without a vehicle can be claimed and put on hold, but not resolved. The team
+    // comes from the locked ticket, never from the client.
+    if (data.status === 'RESOLVIDO' && !ticket.vehicleId) {
+      const team = await tx.team.findUnique({
+        where: { id: ticket.teamId },
+        select: { key: true },
+      });
+      if (team?.key === 'FROTA') throw new AppError('Informe o veículo antes de resolver.', 409);
+    }
+    // Resolving needs the technician's complexity (kept from the ticket when already classified)
+    // and the resolution report, which the schema already required.
+    const complexity = data.status === 'RESOLVIDO' ? data.complexity || ticket.complexity : null;
+    if (data.status === 'RESOLVIDO' && !complexity)
+      throw new AppError('Classifique a complexidade antes de resolver.');
     const occurredAt = new Date();
+    // Only an active FUNCIONARIO requester, other than the resolver, is asked to confirm. The
+    // requester comes from the locked ticket, never from the client.
+    const requester =
+      data.status === 'RESOLVIDO' && ticket.requesterId
+        ? await tx.user.findFirst({
+            where: { id: ticket.requesterId, organizationId: user.organizationId },
+            select: { active: true, role: true },
+          })
+        : null;
+    const pending = needsRequesterConfirmation({
+      requesterId: ticket.requesterId,
+      requesterActive: requester?.active,
+      requesterRole: requester?.role,
+      actorId,
+    });
     await tx.ticket.update({
       where: { id: ticketId },
       data: {
@@ -551,8 +604,24 @@ export async function changeStatus(actorId: string, ticketId: string, input: unk
         waitingReason: data.status === 'AGUARDANDO' ? data.waitingReason : null,
         waitingNote: data.status === 'AGUARDANDO' ? data.note || null : null,
         resolvedAt: data.status === 'RESOLVIDO' ? occurredAt : null,
+        ...(complexity && { complexity }),
+        ...(pending && {
+          confirmationStatus: 'PENDENTE',
+          confirmationDueAt: confirmationDueAt(occurredAt),
+        }),
       },
     });
+    if (complexity && complexity !== ticket.complexity)
+      await recordTicketEvent(tx, {
+        data: {
+          ticketId,
+          actorId,
+          type: 'COMPLEXIDADE_ALTERADA',
+          createdAt: occurredAt,
+          previousComplexity: ticket.complexity,
+          nextComplexity: complexity,
+        },
+      });
     await recordTicketEvent(tx, {
       data: {
         ticketId,
@@ -568,6 +637,95 @@ export async function changeStatus(actorId: string, ticketId: string, input: unk
         toStatus: data.status,
         waitingReason: data.status === 'AGUARDANDO' ? data.waitingReason : null,
         note: data.note || null,
+      },
+    });
+  });
+}
+// Only the requester of a resolved ticket still inside its confirmation window may answer; every
+// other caller, whatever the role, gets 404.
+async function pendingConfirmation(tx: Tx, actorId: string, ticketId: string) {
+  const user = await actor(tx, actorId);
+  const ticket = await lockedTicket(tx, ticketId, user.organizationId);
+  if (ticket.requesterId !== actorId) throw new AppError('Chamado não encontrado.', 404);
+  const now = new Date();
+  if (
+    ticket.status !== 'RESOLVIDO' ||
+    ticket.confirmationStatus !== 'PENDENTE' ||
+    !ticket.confirmationDueAt ||
+    ticket.confirmationDueAt <= now
+  )
+    throw new AppError('Este chamado não está aguardando confirmação.', 409);
+  return { user, ticket, now };
+}
+export async function confirmResolution(actorId: string, ticketId: string): Promise<void> {
+  return db.$transaction(async (tx) => {
+    const { ticket, now } = await pendingConfirmation(tx, actorId, ticketId);
+    await tx.ticket.update({
+      where: { id: ticket.id },
+      data: { confirmationStatus: 'CONFIRMADA', confirmedAt: now, confirmationDueAt: null },
+    });
+    await recordTicketEvent(tx, {
+      data: {
+        ticketId,
+        actorId,
+        type: 'CONFIRMADO',
+        createdAt: now,
+        fromStatus: 'RESOLVIDO',
+        toStatus: 'RESOLVIDO',
+      },
+    });
+  });
+}
+export async function rejectResolution(
+  actorId: string,
+  ticketId: string,
+  reason: unknown,
+): Promise<void> {
+  const data = rejectionSchema.parse({ reason });
+  return db.$transaction(async (tx) => {
+    const { user, ticket, now } = await pendingConfirmation(tx, actorId, ticketId);
+    // Shared lock, as in claim/transfer: a concurrent team change or deactivation of the
+    // technician commits first or waits for this transaction.
+    if (ticket.assigneeId) await lockAssignee(tx, ticket.assigneeId);
+    // The previous assignee keeps the ticket only while still able to work on it.
+    const assignee = ticket.assigneeId
+      ? await tx.user.findFirst({
+          where: { id: ticket.assigneeId, organizationId: user.organizationId, active: true },
+          select: { id: true, role: true, teamId: true },
+        })
+      : null;
+    const keep =
+      assignee &&
+      (assignee.role === 'ADMIN' || (assignee.role === 'TI' && assignee.teamId === ticket.teamId))
+        ? assignee.id
+        : null;
+    const toStatus = keep ? 'EM_ATENDIMENTO' : 'NOVO';
+    await tx.ticket.update({
+      where: { id: ticketId },
+      data: {
+        status: toStatus,
+        assigneeId: keep,
+        // The NOVO check requires startedAt null, as in moveTicketTeam; claiming sets it again.
+        ...(!keep && { startedAt: null }),
+        resolvedAt: null,
+        waitingReason: null,
+        waitingNote: null,
+        confirmationStatus: null,
+        confirmationDueAt: null,
+        confirmedAt: null,
+        confirmationReminderAt: null,
+      },
+    });
+    await recordTicketEvent(tx, {
+      data: {
+        ticketId,
+        actorId,
+        targetUserId: keep,
+        type: 'REABERTO',
+        createdAt: now,
+        fromStatus: 'RESOLVIDO',
+        toStatus,
+        note: data.reason,
       },
     });
   });
@@ -679,6 +837,8 @@ export async function moveTicketTeam(
         waitingReason: null,
         waitingNote: null,
         categoryId: null,
+        // Same UPDATE as teamId: the database trigger checks the NEW row (vehicle only on Frota).
+        vehicleId: null,
       },
     });
     await recordTicketEvent(tx, {
@@ -696,6 +856,7 @@ export async function moveTicketTeam(
           nextTeamId: team.id,
           previousAssigneeId: ticket.assigneeId,
           previousCategoryId: ticket.categoryId,
+          previousVehicleId: ticket.vehicleId,
         },
       },
     });
@@ -796,6 +957,35 @@ export async function classifyTicket(actorId: string, ticketId: string, input: u
         },
       });
     return tx.ticket.update({ where: { id: ticketId }, data });
+  });
+}
+
+// Same permission as classifyTicket (technician or ADMIN who can see the ticket, no `manages`).
+export async function setTicketVehicle(
+  actorId: string,
+  ticketId: string,
+  vehicleId: string,
+): Promise<void> {
+  const id = z.string().min(1).max(100).parse(vehicleId);
+  return db.$transaction(async (tx) => {
+    const user = await actor(tx, actorId, techRoles);
+    const ticket = await lockedTicket(tx, ticketId, user.organizationId);
+    visible(user, ticket);
+    const team = await tx.team.findUnique({ where: { id: ticket.teamId }, select: { key: true } });
+    if (team?.key !== 'FROTA') throw new AppError('Veículo só se aplica à equipe Frota.');
+    if (ticket.status === 'RESOLVIDO')
+      throw new AppError('Chamado resolvido não pode mudar de veículo.', 409);
+    if (id === ticket.vehicleId) return;
+    await requireActiveVehicle(tx, user.organizationId, id);
+    await tx.ticket.update({ where: { id: ticketId }, data: { vehicleId: id } });
+    await recordTicketEvent(tx, {
+      data: {
+        ticketId,
+        actorId,
+        type: 'VEICULO_ALTERADO',
+        metadata: { previousVehicleId: ticket.vehicleId, nextVehicleId: id },
+      },
+    });
   });
 }
 

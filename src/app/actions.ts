@@ -1,16 +1,19 @@
 'use server';
+import { schedulePushDispatch } from '@/lib/push-dispatch';
 import { cookies, headers } from 'next/headers';
 import { redirect, unstable_rethrow } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { ZodError } from 'zod';
 import { Prisma } from '@/generated/prisma/client';
 import { AppError } from '@/lib/errors';
+import { loginAddress } from '@/lib/hosting';
 import { limitLoginAddress } from '@/lib/login-ip-throttle';
 import { ticketReturnTo } from '@/lib/return-to';
 import { requireActionUser, SESSION_COOKIE } from '@/lib/auth';
 import { login, logout, changePassword } from '@/lib/auth-service';
 import * as service from '@/lib/services';
 import { saveCompany, saveUnit } from '@/lib/organization-service';
+import { saveVehicle } from '@/lib/vehicle-service';
 import { reviewAuthorization } from '@/lib/stock-review';
 import * as stock from '@/lib/stock-service';
 export type FormState = {
@@ -52,8 +55,7 @@ export async function loginAction(_: FormState, form: FormData): Promise<FormSta
   let mustChange = false;
   try {
     await sameOrigin();
-    const address =
-      process.env.APP_ENV === 'production' ? (await headers()).get('x-client-ip') : undefined;
+    const address = loginAddress(await headers());
     if (address !== undefined) await limitLoginAddress(address);
     const result = await login(value(form, 'username'), value(form, 'password'), address);
     mustChange = result.mustChangePassword;
@@ -172,10 +174,12 @@ export async function createTicketAction(_: FormState, form: FormData): Promise<
         requesterName: value(form, 'requesterName') || undefined,
         quick: value(form, 'quick') === 'true',
         teamId: value(form, 'teamId') || undefined,
+        vehicleId: value(form, 'vehicleId') || undefined,
       },
       value(form, 'requesterId') || undefined,
     );
     id = ticket.id;
+    schedulePushDispatch();
     revalidatePath('/');
   } catch (error) {
     return failure(error);
@@ -201,6 +205,9 @@ export async function ticketAction(_: FormState, form: FormData): Promise<FormSt
           complexity: value(form, 'complexity') || null,
         });
         break;
+      case 'vehicle':
+        await service.setTicketVehicle(user.id, id, value(form, 'vehicleId'));
+        break;
       case 'claim':
         await service.claimTicket(user.id, id);
         break;
@@ -209,6 +216,7 @@ export async function ticketAction(_: FormState, form: FormData): Promise<FormSt
           status: value(form, 'status'),
           waitingReason: value(form, 'waitingReason') || undefined,
           note: value(form, 'note'),
+          complexity: value(form, 'complexity') || undefined,
         });
         break;
       case 'support-add':
@@ -223,6 +231,12 @@ export async function ticketAction(_: FormState, form: FormData): Promise<FormSt
       case 'comment':
         await service.addComment(user.id, id, value(form, 'content'));
         break;
+      case 'confirm':
+        await service.confirmResolution(user.id, id);
+        break;
+      case 'reject':
+        await service.rejectResolution(user.id, id, value(form, 'reason'));
+        break;
       case 'team-move':
         await service.moveTicketTeam(user.id, id, value(form, 'teamId'));
         moved = true;
@@ -231,6 +245,7 @@ export async function ticketAction(_: FormState, form: FormData): Promise<FormSt
         throw new AppError('Operação inválida.');
     }
     revalidatePath('/', 'layout');
+    schedulePushDispatch();
     if (!moved) return { success: 'Atualização registrada.' };
   } catch (error) {
     return failure(error);
@@ -324,6 +339,7 @@ export async function stockAction(_: FormState, form: FormData): Promise<FormSta
         throw new AppError('Operação inválida.');
     }
     revalidatePath('/estoque', 'layout');
+    schedulePushDispatch();
     return { success };
   } catch (error) {
     return failure(error);
@@ -359,6 +375,24 @@ export async function companyAction(_: FormState, form: FormData): Promise<FormS
     });
     revalidatePath('/', 'layout');
     return { success: 'Cadastro salvo.' };
+  } catch (error) {
+    return failure(error);
+  }
+}
+export async function vehicleAction(_: FormState, form: FormData): Promise<FormState> {
+  try {
+    await sameOrigin();
+    const user = await requireActionUser(['ADMIN']);
+    const id = value(form, 'id');
+    await saveVehicle(user.id, {
+      id: id || undefined,
+      ...(!id && { code: value(form, 'code') }),
+      description: value(form, 'description'),
+      companyId: value(form, 'companyId') || null,
+      ...(id && { active: form.has('active') }),
+    });
+    revalidatePath('/admin/veiculos');
+    return { success: 'Veículo salvo.' };
   } catch (error) {
     return failure(error);
   }

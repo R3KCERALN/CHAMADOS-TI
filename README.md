@@ -1,6 +1,6 @@
 # Central de Suporte
 
-V1.3 funcional de uma central interna de atendimento de TI e Elétrica, com operação, gestão e indicadores auditáveis. Monólito full-stack: Next.js 16.3.5, React 19.3, TypeScript strict, Tailwind CSS 4, PostgreSQL 17 e Prisma 7.10. Sem autenticação externa, serviços pagos ou APIs de IA.
+V1.3 funcional de uma central interna de atendimento das equipes TI, Elétrica, Frota e Obras, com operação, gestão e indicadores auditáveis. Monólito full-stack: Next.js 16.3.5, React 19.3, TypeScript strict, Tailwind CSS 4, PostgreSQL 17 e Prisma 7.10. Sem autenticação externa, serviços pagos ou APIs de IA.
 
 ## Requisitos
 
@@ -61,18 +61,26 @@ Migrations são aplicadas com `npm run db:migrate`. Para evoluir o schema em des
 
 ## Uso e permissões
 
+Os filtros da fila e das telas de gestão abrem na gaveta “Filtros” e são aplicados conforme você escolhe. O período “Personalizado” só é aplicado com as duas datas válidas, com a data inicial anterior ou igual à final.
+
 | Perfil      | Acesso                                                                                                                                                                                                                                                                                                                                                              |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | FUNCIONARIO | Abre chamado com descrição/impacto, vê apenas os próprios, acompanha timeline e comenta.                                                                                                                                                                                                                                                                            |
-| TI          | Exibido como **Técnico** e vinculado a uma equipe (TI ou Elétrica). Vê a fila e os chamados da própria equipe, mais os de outra equipe em que foi incluído como apoio; assume novos, registra atendimento rápido, comenta. Responsável principal gerencia status, apoios, transferência e mudança de equipe. Apoios não recebem permissão de responsável principal. |
+| TI          | Exibido como **Técnico** e vinculado a uma equipe (TI, Elétrica, Frota ou Obras). Vê a fila e os chamados da própria equipe, mais os de outra equipe em que foi incluído como apoio; assume novos, registra atendimento rápido, comenta. Responsável principal gerencia status, apoios, transferência e mudança de equipe. Apoios não recebem permissão de responsável principal. |
 | ADMIN       | Administra pessoas, senhas e categorias; acesso operacional completo e indicadores gerenciais.                                                                                                                                                                                                                                                                      |
 | GESTOR      | Panorama gerencial, equipe, detalhes, CSV e PDF. Sem acesso à fila ou ao detalhe operacional de chamados.                                                                                                                                                                                                                                                                |
 
-**Equipes.** A organização tem duas equipes técnicas, **TI** e **Elétrica**, criadas automaticamente pela migration/trigger. Na abertura comum, o funcionário escolhe "Para qual equipe é o chamado?" (obrigatório, sem opção pré-marcada); o resto do formulário não muda. No cadastro de usuário, o ADMIN escolhe a equipe do perfil Técnico (obrigatória; os demais perfis não têm equipe). O técnico não vê a fila nem abre o chamado de outra equipe, exceto enquanto estiver como apoio; ao remover o apoio, o acesso termina. O ADMIN atua nas duas equipes e filtra a fila por equipe. O responsável principal é sempre ADMIN ou técnico da equipe do chamado; técnicos da outra equipe entram como apoio ("Nome · Equipe"). Categorias técnicas pertencem a uma equipe (**Categorias** agrupa por equipe e pede a equipe ao criar).
+**Equipes.** A organização tem quatro equipes técnicas, **TI**, **Elétrica**, **Frota** e **Obras**, criadas automaticamente pela migration/trigger. Na abertura comum, o funcionário escolhe "Para qual equipe é o chamado?" (obrigatório, sem opção pré-marcada); o resto do formulário não muda. No cadastro de usuário, o ADMIN escolhe a equipe do perfil Técnico (obrigatória; os demais perfis não têm equipe). O técnico não vê a fila nem abre o chamado de outra equipe, exceto enquanto estiver como apoio; ao remover o apoio, o acesso termina. O ADMIN atua em todas as equipes e filtra a fila por equipe. O responsável principal é sempre ADMIN ou técnico da equipe do chamado; técnicos de outra equipe entram como apoio ("Nome · Equipe"). Categorias técnicas pertencem a uma equipe (**Categorias** agrupa por equipe e pede a equipe ao criar).
 
-Chamado aberto na equipe errada: o principal ou o ADMIN usa **Mudar de equipe → Mover para Elétrica/TI**. O chamado volta como NOVO, sem responsável, na fila da outra equipe, com a categoria limpa e os apoios mantidos; a timeline registra o evento e só a equipe de destino é avisada. O ADMIN não troca a equipe de um técnico que ainda é responsável principal de chamados não resolvidos: transfira-os antes. Atendimento rápido usa a equipe de quem registra; o ADMIN escolhe a equipe.
+**Veículos.** O ADMIN cadastra os veículos em `/admin/veiculos` (código “placa ou código” imutável, descrição até 40 caracteres, só desativação). Todo chamado da Frota exige um veículo, escolhido na abertura ou no atendimento rápido; mover um chamado para a Frota o deixa sem veículo (TI/ADMIN informam depois, com evento na linha do tempo) e sair da Frota limpa o veículo. Um chamado da Frota não é resolvido sem veículo, e sem veículos cadastrados a abertura para a Frota fica bloqueada até o ADMIN cadastrar um.
 
-Fluxo: **NOVO → EM_ATENDIMENTO → AGUARDANDO → EM_ATENDIMENTO → RESOLVIDO**. Também é possível resolver diretamente de EM_ATENDIMENTO ou AGUARDANDO. Espera requer motivo; OUTRO exige detalhes. Reabertura está prevista no enum de auditoria, mas não é oferecida na V1.
+Chamado aberto na equipe errada: o principal ou o ADMIN escolhe a **Nova equipe** em **Mudar de equipe** e clica em **Mover chamado**. O chamado volta como NOVO, sem responsável, na fila da equipe escolhida, com a categoria limpa e os apoios mantidos; a timeline registra o evento e só a equipe de destino é avisada. O ADMIN não troca a equipe de um técnico que ainda é responsável principal de chamados não resolvidos: transfira-os antes. Atendimento rápido usa a equipe de quem registra; o ADMIN escolhe a equipe.
+
+Fluxo: **NOVO → EM_ATENDIMENTO → AGUARDANDO → EM_ATENDIMENTO → RESOLVIDO**. Também é possível resolver diretamente de EM_ATENDIMENTO ou AGUARDANDO. Espera requer motivo; OUTRO exige detalhes. **Resolver exige a complexidade operacional e o relatório da resolução** (mínimo de 10 caracteres, até 1000): o formulário já traz a complexidade do chamado quando existe, e mudá-la ali registra o evento de classificação. A regra vale para técnico e ADMIN, inclusive no atendimento rápido, e é conferida no servidor.
+
+**Confirmação do solicitante.** Ao resolver, o chamado fica “Resolvido, aguardando confirmação” por 3 dias. O solicitante, e só ele (os demais recebem 404), responde no detalhe: “Resolveu” confirma; “Continua com problema” exige um motivo de até 1000 caracteres e reabre o chamado (evento `REABERTO` com o motivo; volta a Em atendimento com o mesmo responsável, se ainda ativo e da equipe, ou a Novo). Um dia antes do prazo o solicitante recebe um aviso; vencido o prazo, a rotina agendada fecha o chamado como “Resolvido, fechado automaticamente”. Não passam pela confirmação os chamados anteriores à funcionalidade, os sem solicitante com conta (atendimento rápido só com nome) e os resolvidos pelo próprio solicitante. Listas e relatórios de gestão, CSV e PDF continuam mostrando “Resolvido”. Fora dessa confirmação, não há reabertura.
+
+**Tela do chamado.** O chamado abre em três abas, escolhidas por `?aba=`: **Atendimento** (padrão: descrição, ação do momento, comentários), **Histórico** (linha do tempo) e **Detalhes**. No celular (abaixo de 700 px) as abas ficam fixas no rodapé, com a barra da ação do momento (assumir, resolver ou retomar) logo acima; no desktop são abas comuns e, em Atendimento, o técnico vê também um resumo lateral. As ações secundárias (transferir, mudar de equipe, apoios) ficam recolhidas em **Mais ações**. **Detalhes**, só para técnico e ADMIN, reúne o contexto do chamado, a equipe de atendimento, Localização, Veículo (só na Frota), Classificação técnica e Materiais. O solicitante vê apenas Atendimento e Histórico; no fim de Atendimento aparece um bloco somente de leitura com o contexto e a equipe/responsável.
 
 Atendimento rápido: escolha uma pessoa cadastrada ou informe somente o nome de quem pediu. Selecione a filial; unidade é opcional e só aparece quando aplicável. Descreva e inicie. Pessoas cadastradas preenchem a localização principal automaticamente, com alteração permitida pelo TI. O modo textual não cria conta nem inventa setor. Impacto BAIXO vem selecionado e pode ser alterado.
 
@@ -82,7 +90,7 @@ Somente o ADMIN cria/edita usuários. A V1 utiliza exclusivamente desativação,
 
 Estoque único de ferramentas e materiais de manutenção, organizado por equipe. FUNCIONARIO não acessa. Técnicos de qualquer equipe pegam/devolvem ferramentas e registram materiais no chamado de que participam (até 48 horas após a resolução) ou fora dele, com foto obrigatória da autorização. Uso acima do saldo não trava o trabalho: marca **Conferir saldo**. O autor pode estornar lançamentos por 24 horas.
 
-ADMIN marca técnicos como **Responsável de estoque** (recomenda-se um por equipe). Eles e o ADMIN cadastram/editam/desativam itens, dão entrada, ajustam contagens com motivo, devolvem ferramentas de outros e estornam a qualquer momento. GESTOR/ADMIN conferem autorizações e acessam relatórios em tela, CSV e PDF. A foto só é visível para seu autor, GESTOR e ADMIN. JPEG/PNG/WebP até 5 MB são recomprimidos para WebP sem metadados. Fotos conferidas são removidas após um ano; questionadas só um ano após encerramento. Histórico permanece.
+ADMIN marca técnicos como **Responsável de estoque** (recomenda-se um por equipe). Eles e o ADMIN cadastram/editam/desativam itens, dão entrada, ajustam contagens com motivo, devolvem ferramentas de outros e estornam a qualquer momento. GESTOR/ADMIN conferem autorizações e acessam relatórios em tela, CSV e PDF. A foto só é visível para seu autor, GESTOR e ADMIN. JPEG/PNG/WebP até 4 MB são reduzidos no navegador e recomprimidos para WebP sem metadados no servidor (alvo de 400 KB, teto de 2 MiB). Fotos conferidas são removidas após um ano; questionadas só um ano após encerramento. Histórico permanece.
 
 Ao chegar ao mínimo, abre um único alerta por queda, com contador **Acabando**; entrada acima do mínimo encerra-o. TI/GESTOR/ADMIN podem marcar **Pedido já feito ao financeiro**. O pedido continua fora do sistema. Sem preço, fornecedor, compras ou estoque por filial.
 
@@ -109,6 +117,8 @@ A migration **202609180004_management** adicionou gestão. A nova migration incr
 - **Filiais — `/admin/filiais`**: organização atual, CNPJ validado localmente, criação, edição e ativação/desativação.
 - **Unidades — `/admin/unidades`**: subdivisões físicas opcionais, com filtro por filial.
 - **Gestão de filiais — `/gestor/filiais`**: comparação por volume, resoluções, backlog, tempos e categoria frequente; detalhe com navegação por unidade/categoria até os chamados.
+- **Veículos — `/gestor/veiculos`**: ADMIN e GESTOR veem chamados no período (pela data de abertura) e abertos agora por veículo, com filtro de filial do veículo e situação; o histórico de cada veículo lista os chamados, com link para o chamado só para ADMIN. Definições em `docs/metrics.md` § Veículos.
+- **Veículos — `/admin/veiculos`**: só ADMIN; cadastrar, editar a descrição e ativar/desativar. O código não muda depois de criado.
 - **Categorias — `/admin/categorias`**: criar, renomear, ativar e desativar. Categorias inativas permanecem em históricos e relatórios.
 - **Chamado — `/chamados/[id]`**: TI/ADMIN classificam categoria e complexidade; cada alteração gera evento. Funcionários continuam abrindo apenas com descrição e impacto.
 - **Fila — `/chamados`**: filtros todos/novos/meus/aguardando, categoria, setor, impacto e complexidade; busca por número, solicitante e descrição no servidor.
@@ -143,6 +153,7 @@ Abra **http://localhost:3002**. O comando cria **somente `central_suporte_demo`*
 - TI: `demo.carlos`, `demo.luiza`, `demo.giovanni`; `demo.inativo` não pode entrar.
 - Funcionários: `demo.ana`, `demo.pedro`, `demo.julia`.
 - As contas não administrativas usam a senha aleatória `DEMO_PASSWORD` de `.env.demo`. Todos os usuários ativos precisam trocar a senha no primeiro login. O seed não redefine senhas ao ser executado novamente.
+- Frota: o seed novo também cria 3 veículos fictícios (`ABC1D23`, `EMP03`, `CAM01`), os técnicos `demo.frota` (equipe Frota) e `demo.obras` (equipe Obras) e 4 chamados da Frota, um resolvido. Para um banco demo que já existe e tem usuários criados à mão, use `prisma/demo-fleet.ts` (`SEED_DEMO=true node --env-file=.env.demo --import tsx prisma/demo-fleet.ts`; o script só importa `dotenv/config`, que lê `.env`, então o `.env.demo` entra por `--env-file` e não sobrescreve variáveis já definidas): ele cria só esses dados, é idempotente (não repete veículos, usuários ou chamados, não altera nem apaga nada) e se recusa a rodar sem `SEED_DEMO=true` ou fora do banco exatamente `central_suporte_demo`. Nunca rode no banco de produção.
 
 ## Modelo de dados
 
@@ -156,7 +167,7 @@ Estoque: `StockItem` (saldo/posse atual), `StockMovement` (histórico imutável 
 - **Department**: cadastro próprio, nome único e estado; preparado para administração futura.
 - **Session**: hash do token, usuário, criação e expiração absoluta de 8 horas.
 - **LoginThrottle**: contador persistente por username; máximo de 10 tentativas por janela de 15 minutos. Entrar com sucesso limpa o contador.
-- **Team**: equipe da organização (chave TI ou ELETRICA, nome e estado), criada por trigger para cada Organization. `User.teamId` é obrigatório para o perfil TI (Técnico) e nulo nos demais; `Ticket.teamId` é obrigatório; `Category.teamId` define a equipe da categoria.
+- **Team**: equipe da organização (chave TI, ELETRICA, FROTA ou OBRAS, nome e estado), criada por trigger para cada Organization. `User.teamId` é obrigatório para o perfil TI (Técnico) e nulo nos demais; `Ticket.teamId` é obrigatório; `Category.teamId` define a equipe da categoria.
 - **Category**: nome único por organização e equipe (também normalizado no banco), ativa/inativa e data de criação; referências históricas restritivas.
 - **Ticket**: organização, Company, Unit opcional, registrador, solicitante User opcional e snapshot do nome; categoria e complexidade opcionais, número sequencial, descrição, impacto, solicitante, setor na abertura, responsável principal, status, origem, motivo/detalhe de espera, criação/início/resolução.
 - **TicketParticipant**: relação normalizada de apoios, com unicidade por chamado/técnico.
@@ -196,7 +207,7 @@ Os testes criam um **banco temporário exclusivo** no mesmo PostgreSQL, aplicam 
 
 `npm test` aceita arquivos como argumento (`npm test -- tests/management.test.ts`), útil durante o desenvolvimento; sem argumento roda a suíte inteira. Cobre: autenticação, senha incorreta, usuário inativo, sessão expirada/revogada, troca obrigatória, IDOR, permissões administrativas, criação/normalização de usuários, claim concorrente, status, espera/retomada, apoio, transferência, comentário, atendimento rápido, preservação de histórico e limitação de login. A suíte gerencial cobre senhas/PINs, categorias, complexidade, permissões, transferências, apoios, esperas múltiplas, coortes, filtros, mediana, timezone, CSV e paginação.
 
-`npm run test:e2e`: inicia build de produção na porta 3100, executa o cenário real pelo navegador (desktop e viewport mobile), valida área administrativa, GESTOR, timeline, manifest, ícones, cabeçalhos e rejeição de POST de outra origem. O cenário cobre as duas equipes: cadastro de técnico com equipe, abertura com escolha de equipe, fila isolada por equipe, apoio entre equipes e download do PDF gerencial. Também executa axe para regras WCAG A/AA nas telas de login, administração (inclusive o cadastro com equipe), funcionário (inclusive a abertura com escolha de equipe), detalhe resolvido e atendimento rápido, panorama, equipe e detalhes gerenciais. Valida classificação técnica, filtros e CSV no navegador. Usa Chrome local quando encontrado. Caso contrário, instale apenas o navegador de teste com `npx playwright install chromium`. Screenshots e traces de falhas ficam em `test-results/`.
+`npm run test:e2e`: inicia build de produção na porta 3100, executa o cenário real pelo navegador (desktop e viewport mobile), valida área administrativa, GESTOR, timeline, manifest, ícones, cabeçalhos e rejeição de POST de outra origem. O cenário cobre as equipes: cadastro de técnico com equipe, abertura com escolha de equipe, fila isolada por equipe, apoio entre equipes e download do PDF gerencial. Também executa axe para regras WCAG A/AA nas telas de login, administração (inclusive o cadastro com equipe), funcionário (inclusive a abertura com escolha de equipe), detalhe resolvido e atendimento rápido, panorama, equipe e detalhes gerenciais. Valida classificação técnica, filtros e CSV no navegador. Usa Chrome local quando encontrado. Caso contrário, instale apenas o navegador de teste com `npx playwright install chromium`. Screenshots e traces de falhas ficam em `test-results/`.
 
 Validação da entrega: **129 testes de integração e 6 testes E2E**, lint sem avisos, TypeScript sem erros, build de produção aprovado e auditoria npm sem vulnerabilidades conhecidas. As verificações automáticas de acessibilidade não substituem uma avaliação manual completa com tecnologias assistivas.
 
@@ -240,7 +251,7 @@ Decisões: componentes locais pequenos em vez de uma dependência completa de UI
 
 Não há ranking, score, horas individuais, percentual de utilização, SLA, custo, jornada ou indicação automática de sobrecarga: faltam dados confiáveis para calculá-los. O backlog, as esperas e a complexidade dão contexto para análise humana. Classificações/status são os atuais, mesmo quando o período é passado; não há reconstrução histórica desses filtros. GESTOR consulta dados gerenciais e exporta, mas o detalhe operacional permanece reservado ao TI/ADMIN e ao solicitante autorizado.
 
-Exportações usam snapshot consistente e lotes de 500, com timeout de dois minutos; intervalos grandes podem exigir uma seleção menor. A disponibilidade de métricas depende dos eventos preservados. O sistema continua sem e-mail/WhatsApp/SMS, reabertura ou chat em tempo real.
+Exportações usam snapshot consistente e lotes de 500, com timeout de dois minutos; intervalos grandes podem exigir uma seleção menor. A disponibilidade de métricas depende dos eventos preservados. O sistema continua sem e-mail/WhatsApp/SMS, reabertura (além da recusa na confirmação do solicitante) ou chat em tempo real.
 
 ## Organização e solicitantes
 
@@ -256,9 +267,9 @@ Decisões explícitas: usernames e números de chamados continuam globalmente ú
 
 ## Atualização automática e Web Push — V1.3
 
-A atualização operacional usa **polling leve de revisão a cada 5 segundos**, sem WebSocket, SSE ou infraestrutura adicional. Triggers de `TicketEvent` incrementam revisões dentro da transação: organização para TI/ADMIN, próprios chamados para FUNCIONARIO. O endpoint autenticado `/api/operacao/revisao` devolve apenas a revisão autorizada, acrescida da data local para renovar contadores na virada do dia. Criação, atribuição/transferência, status, apoio, comentário e resolução atualizam fila, detalhe e contadores. Categoria/localização também invalidam a visão.
+A atualização operacional usa **polling leve de revisão a cada 5 segundos em desenvolvimento e 30 segundos em produção**, sem WebSocket, SSE ou infraestrutura adicional. Triggers de `TicketEvent` incrementam revisões dentro da transação: organização para TI/ADMIN, próprios chamados para FUNCIONARIO. O endpoint autenticado `/api/operacao/revisao` devolve apenas a revisão autorizada, acrescida da data local para renovar contadores na virada do dia. Criação, atribuição/transferência, status, apoio, comentário e resolução atualizam fila, detalhe e contadores. Categoria/localização também invalidam a visão.
 
-`router.refresh()` atualiza os componentes de servidor e preserva URL, filtros e estado React/posição quando possível. A consulta pausa em aba oculta; falhas têm espera progressiva até 30 s e retomada ao voltar à tela/conexão. Durante edição, exibe atualizações disponíveis e preserva o rascunho. Gestão não faz polling. É atualização quase em tempo real, com latência normal de até cinco segundos; uma aba suspensa pelo sistema operacional retoma ao ficar visível. Os contadores de revisão evitam varrer históricos e respeitam a ordem de commits concorrentes.
+`router.refresh()` atualiza os componentes de servidor e preserva URL, filtros e estado React/posição quando possível. A consulta pausa em aba oculta; falhas têm espera progressiva até 120 s e retomada ao voltar à tela/conexão. Durante edição, exibe atualizações disponíveis e preserva o rascunho. Gestão não faz polling. É atualização quase em tempo real, com intervalo normal de cinco segundos em desenvolvimento e 30 segundos em produção; uma aba suspensa pelo sistema operacional retoma ao ficar visível. Os contadores de revisão evitam varrer históricos e respeitam a ordem de commits concorrentes.
 
 ### Configurar VAPID
 
@@ -272,7 +283,7 @@ npm run build
 npm run start
 ```
 
-Use seu contato público real. O comando grava `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` diretamente no arquivo ignorado pelo Git, com permissão 0600, e não imprime chaves. Não sobrescreve configuração existente. Preserve o par nas próximas execuções: trocar as chaves exige reativação nos dispositivos. Não use `NEXT_PUBLIC_*` para a chave privada. Sem as três variáveis, a operação funciona e a interface informa que notificações não estão configuradas. Configuração parcial/inválida impede inicialização do worker. `PUSH_WORKER_ENABLED=false` suspende despacho (os testes usam isso); padrão é ativo.
+Use seu contato público real. O comando grava `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` diretamente no arquivo ignorado pelo Git, com permissão 0600, e não imprime chaves. Não sobrescreve configuração existente. Preserve o par nas próximas execuções: trocar as chaves exige reativação nos dispositivos. Não use `NEXT_PUBLIC_*` para a chave privada. Sem as três variáveis, a operação funciona e a interface informa que notificações não estão configuradas. Configuração parcial/inválida impede inicialização do worker. `PUSH_WORKER_ENABLED=false` suspende o worker persistente fora da Vercel (os testes usam isso); padrão é ativo. Na Vercel, o despacho usa `after()` e a rota agendada.
 
 Não há SaaS contratado ou SDK Firebase/Supabase. **Web Push padrão precisa da conexão aos servidores de entrega do navegador** (Google/FCM, Mozilla, Apple ou Microsoft); funcionar sem qualquer servidor externo é incompatível com Web Push. A aplicação envia diretamente a esses endpoints usando VAPID e criptografia padrão. A allowlist aceita somente HTTPS nos hosts nativos previstos em `src/lib/push-config.ts`, bloqueando URLs arbitrárias/SSRF. Um navegador com outro provedor precisa de validação e inclusão explícita.
 
@@ -287,7 +298,7 @@ Payload: número do chamado, tipo do evento e filial; sem descrição, comentár
 ### Destinatários
 
 | Evento                               | Destinatários                        |
-| ------------------------------------ | ------------------------------------ |
+| ------------------------------------ | --------------------------------------------------------------- |
 | Novo chamado normal                  | Técnicos ativos da equipe do chamado |
 | Chamado movido de equipe             | Técnicos ativos da equipe de destino |
 | Transferência                        | Novo responsável                     |
@@ -295,7 +306,7 @@ Payload: número do chamado, tipo do evento e filial; sem descrição, comentár
 | Comentário do solicitante cadastrado | Responsável e apoios atuais          |
 | Comentário de TI/ADMIN               | Solicitante cadastrado               |
 | Resolução                            | Solicitante cadastrado               |
-| Material chegou ao mínimo | Técnicos das duas equipes, gestores e ADMIN (uma vez por queda) |
+| Material chegou ao mínimo | Técnicos de todas as equipes, gestores e ADMIN (uma vez por queda) |
 
 Sempre excluímos o autor. Atendimento Rápido não dispara alerta coletivo; solicitante textual nunca recebe push. GESTOR não recebe links operacionais aos quais não tem acesso. Apoio removido, assumir e mudanças intermediárias de status atualizam telas, mas não geram push extra.
 
@@ -303,7 +314,7 @@ Sempre excluímos o autor. Atendimento Rápido não dispara alerta coletivo; sol
 
 A migration incremental `202609190002_realtime_push` adiciona revisões, `PushSubscription` e `PushDelivery`, com constraints e proteção organizacional. Nenhum evento histórico gera alerta retroativo. Não altera chamados, senhas ou indicadores existentes.
 
-`recordTicketEvent` grava outbox e evento na mesma transação. O worker iniciado por `src/instrumentation.ts` roda no **processo Node persistente do próprio Next.js** e só enxerga dados confirmados. Não requer Redis, cron ou outro servidor. Deve usar `npm run start` em processo de longa duração; não há garantia de despacho em plataforma serverless/suspensa. Parar o servidor pausa o envio; pendências retomam no reinício.
+`recordTicketEvent` grava outbox e evento na mesma transação. Com `APP_HOSTING=vercel`, `after()` despacha após a mutação confirmada e `GET /api/operacao/agendada` (Bearer `CRON_SECRET`) retoma pendências e executa limpeza via Vercel Schedules a cada 15 min. Lease, retry e revalidação permanecem. Sem modo Vercel, `src/instrumentation.ts` inicia os workers no processo Node persistente; parar o servidor pausa o envio e pendências retomam no reinício.
 
 Cada lote reserva até 20 entregas com `FOR UPDATE SKIP LOCKED`, lease de dois minutos e token de posse. Timeout de envio: 10 s; até cinco tentativas com espera exponencial/jitter, somente para rede/429/5xx. 404/410 desativam subscription; outras falhas permanentes encerram a entrega. Destinatários/permissions são conferidos antes de enviar. Entregas com mais de 24 h são canceladas; o serviço push recebe TTL de uma hora. Registros técnicos de entrega têm retenção de sete dias; timeline permanece preservada. IDs/status de falhas são registrados sem endpoints, conteúdo ou credenciais.
 
@@ -315,6 +326,10 @@ Integração usa PostgreSQL real e transporte push controlado para testar destin
 
 A entrega real com aplicação fechada/tela bloqueada precisa de validação em dispositivos reais com HTTPS, `APP_URL` correto, `COOKIE_SECURE=true`, contato VAPID e saída de rede liberada. Localhost permite desenvolvimento, mas HTTP pelo IP da rede não é contexto seguro. No iPhone/iPad, use o app instalado na Tela de Início e ative por toque; confira a [documentação WebKit](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/). A decisão de exibir e o prazo final pertencem ao navegador/sistema operacional; modos de economia, foco e permissões podem interferir. Não há garantia de aviso instantâneo.
 
-## Produção em VPS
+## Produção Vercel + Supabase
+
+Alvo atual do MVP: Vercel Hobby (`gru1`, Fluid compute) + Supabase Free (`sa-east-1`), sem copiar o banco local. Siga **[docs/production.md](docs/production.md)**: Production isolada de Preview, Data API desligada, app limitado pelo pooler de transação 6543, CA pública em `DATABASE_SSL_CA`, migrations pelo dono em 5432 e ordem backup → migrations → deploy manual. Projetos e deploy exigem a participação do dono (Tarefa 7); preparar o repositório não publica o app. Push, upload e isolamento REST precisam de prova no destino.
+
+## Produção em VPS (alternativa)
 
 Docker multi-stage/standalone, PostgreSQL privado e Caddy HTTPS em `compose.production.yaml`, separados do ambiente local e demo. Use `.env.production.example` e siga **[docs/production.md](docs/production.md)** para configuração, migrations, bootstrap, releases, healthcheck, backup/restore protegido e rollback da aplicação. O processo Next.js permanece ativo para o worker Web Push. Nenhum deploy externo é feito pelo projeto; não executar seed fictício em produção.

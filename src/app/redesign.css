@@ -1,0 +1,995 @@
+/* Tokens */
+:root {
+  --green: #176b57;
+  --green-dark: #124f42;
+
+  --urgent-bloqueado-bg: #fdecea;
+  --urgent-bloqueado-border: #c0392b;
+  --urgent-bloqueado-text: #8a1f14;
+  --urgent-parcial-bg: #fff3e0;
+  --urgent-parcial-border: #c56a16;
+  --urgent-parcial-text: #8a4b00;
+
+  --status-novo-bg: #e8f0fe;
+  --status-novo-text: #1d4ed8;
+  --status-em-atendimento-bg: #e3f4ec;
+  --status-em-atendimento-text: #176b57;
+  --status-aguardando-bg: #f0eafe;
+  --status-aguardando-text: #6d28d9;
+  --status-resolvido-bg: #eef0f2;
+  --status-resolvido-text: #4b5563;
+  --status-confirmacao-bg: #e0f5f3;
+  --status-confirmacao-text: #0f766e;
+
+  --danger-bg: #fff;
+  --danger-hover-bg: var(--urgent-bloqueado-bg);
+  --danger-border: var(--urgent-bloqueado-border);
+  --danger-text: var(--urgent-bloqueado-text);
+
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-button: 15px;
+  --button-height: 48px;
+  --button-large-height: 52px;
+}
+
+/* .button is at least 48px / 15px everywhere, including search, hero and push controls. */
+.button,
+.hero .button,
+.search-form .button,
+.push-control .button,
+.push-control[data-state='active'] .button,
+.selected-person .button {
+  min-height: var(--button-min-height, var(--button-height));
+  font-size: var(--text-button);
+}
+
+.button-large,
+.button.button-large,
+.primary-actions > .form-stack > .button.button-large,
+.confirmation-actions .button.button-large,
+.form-end > .button.button-large {
+  --button-min-height: var(--button-large-height);
+  min-height: var(--button-large-height);
+}
+
+/* Native summaries keep their disclosure behavior with the shared button sizing. */
+.action-details > summary.button {
+  min-height: var(--button-min-height, var(--button-height));
+  padding: 12px 19px;
+  font-size: var(--text-button);
+}
+
+.action-details > summary.button.primary {
+  color: var(--white);
+}
+
+.button.danger {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+.button.danger:hover {
+  background: var(--danger-hover-bg);
+}
+
+/* Minimum 12px for small text: these selectors repeat the ones in globals.css (including the
+   mobile overrides) so this later rule wins at equal specificity. */
+.eyebrow,
+.hero .eyebrow,
+.detail-aside .eyebrow,
+.login-card > .eyebrow,
+.nav-label,
+.account-name strong,
+.account-name small,
+.today,
+.stat-top,
+.operational-stats .stat-top,
+.stat-bottom,
+.operational-stats .stat-bottom,
+.section-heading p,
+.ticket-eyebrow,
+.ticket-main p,
+.status,
+.admin-shortcut small,
+.field-hint,
+.impact-option small,
+.person-option small,
+.ticket-facts span,
+.comment-header time,
+.count-pill,
+.timeline p,
+.event-detail,
+.timeline .event-detail,
+.aside-note,
+th,
+td small,
+.login-footnote,
+.login-help,
+.secure-label,
+.report-caption,
+.active-filter-summary small,
+.metric-card p,
+.metric-card small,
+.bar-caption small,
+.bar-time,
+.chart-legend,
+.data-table summary,
+.team-table th,
+.complexity-cell span,
+.mobile-nav a,
+.nav-badge {
+  font-size: var(--text-xs);
+}
+
+.ticket-main h3 {
+  font-size: var(--text-md);
+}
+
+.status-NOVO,
+.status-tone-NOVO {
+  background: var(--status-novo-bg);
+  color: var(--status-novo-text);
+}
+
+.status-EM_ATENDIMENTO,
+.status-tone-EM_ATENDIMENTO {
+  background: var(--status-em-atendimento-bg);
+  color: var(--status-em-atendimento-text);
+}
+
+.status-AGUARDANDO,
+.status-tone-AGUARDANDO {
+  background: var(--status-aguardando-bg);
+  color: var(--status-aguardando-text);
+}
+
+.status-RESOLVIDO,
+.status-tone-RESOLVIDO {
+  background: var(--status-resolvido-bg);
+  color: var(--status-resolvido-text);
+}
+
+.status-tone-CONFIRMACAO {
+  background: var(--status-confirmacao-bg);
+  color: var(--status-confirmacao-text);
+}
+
+/* User badges describe access and stock duties, independently of ticket status. */
+.status-active {
+  background: var(--status-em-atendimento-bg);
+  color: var(--status-em-atendimento-text);
+}
+
+.status-stock {
+  background: var(--status-novo-bg);
+  color: var(--status-novo-text);
+}
+
+/* Navigation */
+.sidebar {
+  background: var(--green-dark);
+  color: var(--white);
+  border-right-color: var(--green-dark);
+}
+
+.brand-sub,
+.mobile-brand .brand-sub {
+  font-size: var(--text-xs);
+  letter-spacing: 1px;
+}
+
+.sidebar .brand-icon {
+  background: var(--white);
+  color: var(--green-dark);
+  flex-shrink: 0;
+}
+
+.sidebar .brand-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.sidebar nav {
+  margin-top: 24px;
+}
+
+.sidebar nav a,
+.quick-sidebar {
+  min-height: 48px;
+  font-size: var(--text-sm);
+  border-radius: 24px;
+}
+
+.sidebar nav a {
+  color: var(--white);
+  gap: 10px;
+}
+
+.sidebar nav svg,
+.quick-sidebar svg {
+  flex-shrink: 0;
+}
+
+.sidebar nav a:hover {
+  color: var(--white);
+  background: var(--green);
+}
+
+.sidebar nav a.active,
+.sidebar nav a.active:hover,
+.quick-sidebar,
+.quick-sidebar.active {
+  color: var(--green-dark);
+  background: var(--white);
+  box-shadow: none;
+}
+
+.quick-sidebar {
+  padding: 10px 8px;
+  gap: 6px;
+  white-space: normal;
+  border-color: var(--white);
+}
+
+.quick-sidebar:hover {
+  text-decoration: underline;
+}
+
+.sidebar a:focus-visible {
+  outline: 3px solid var(--white);
+  outline-offset: 3px;
+}
+
+.sidebar .nav-badge {
+  background: var(--white);
+  color: var(--green-dark);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.sidebar a.active .nav-badge {
+  background: var(--green-dark);
+  color: var(--white);
+}
+
+/* Home: semantic accents stay on the number and icon, on a white card. */
+.operational-stats .stat-card {
+  --stat-accent: var(--muted);
+  min-width: 0;
+}
+
+.stat-card[data-tone='NOVO'] {
+  --stat-accent: var(--status-novo-text);
+}
+
+.stat-card[data-tone='EM_ATENDIMENTO'] {
+  --stat-accent: var(--status-em-atendimento-text);
+}
+
+.stat-card[data-tone='AGUARDANDO'] {
+  --stat-accent: var(--status-aguardando-text);
+}
+
+.stat-card[data-tone='RESOLVIDO'] {
+  --stat-accent: var(--status-resolvido-text);
+}
+
+.operational-stats .stat-card > strong,
+.operational-stats .stat-icon {
+  color: var(--stat-accent);
+}
+
+.operational-stats .stat-icon {
+  display: flex;
+  background: transparent;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+}
+
+.operational-stats .stat-top,
+.operational-stats .stat-bottom {
+  color: var(--muted);
+}
+
+/* The legacy input has an !important 40px minimum; match the 48px search button. */
+.search-form input {
+  min-height: var(--button-height) !important;
+}
+
+/* Fila */
+.ticket-row,
+.ticket-row + .ticket-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  min-height: 112px;
+  border: 1px solid var(--ticket-row-border, var(--border));
+  border-left-width: var(--ticket-row-edge, 1px);
+  background: var(--ticket-row-bg, var(--white));
+}
+
+.ticket-row-urgent {
+  --ticket-row-edge: 8px;
+}
+
+.ticket-row-urgent[data-urgency='BLOQUEADO'] {
+  --ticket-row-bg: var(--urgent-bloqueado-bg);
+  --ticket-row-border: var(--urgent-bloqueado-border);
+  --ticket-row-urgency-text: var(--urgent-bloqueado-text);
+}
+
+.ticket-row-urgent[data-urgency='PARCIAL'] {
+  --ticket-row-bg: var(--urgent-parcial-bg);
+  --ticket-row-border: var(--urgent-parcial-border);
+  --ticket-row-urgency-text: var(--urgent-parcial-text);
+}
+
+.ticket-row:hover {
+  background: var(--ticket-row-bg, var(--white));
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+
+.ticket-row:focus-visible {
+  outline: 3px solid var(--green-dark);
+  outline-offset: -3px;
+}
+
+.ticket-row-heading {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ticket-row-heading > .status {
+  margin-left: auto;
+  white-space: normal;
+  text-align: right;
+}
+
+.ticket-urgency {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--ticket-row-urgency-text);
+}
+
+.ticket-row .ticket-main {
+  width: auto;
+  overflow-wrap: anywhere;
+}
+
+.ticket-row .ticket-eyebrow {
+  flex-wrap: wrap;
+  color: var(--muted);
+}
+
+.ticket-row .ticket-main p {
+  color: var(--muted);
+}
+
+@media (max-width: 700px) {
+  /* Each item takes its own text width plus an equal share of the spare room, so six items fit
+     at 360px without breaking a word. */
+  .mobile-nav {
+    align-items: stretch;
+    padding: 0 2px;
+  }
+
+  .mobile-nav a {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 48px;
+    padding-inline: 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 76px;
+    color: var(--muted);
+    hyphens: none;
+    overflow-wrap: normal;
+    white-space: nowrap;
+  }
+
+  .mobile-nav a.active {
+    color: var(--green-dark);
+    border-bottom-color: var(--green-dark);
+    font-weight: 700;
+  }
+
+  .mobile-nav a.quick {
+    flex-grow: 1.2;
+    color: var(--green-dark);
+    background: var(--status-em-atendimento-bg);
+    border-radius: 16px 16px 0 0;
+  }
+
+  .mobile-nav a.quick span {
+    white-space: nowrap;
+  }
+
+  .mobile-nav .nav-badge {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    color: var(--white);
+    background: var(--green-dark);
+  }
+
+  .mobile-brand,
+  .topbar .icon-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .mobile-brand {
+    display: flex;
+    align-items: center;
+  }
+
+  .operational-stats .stat-card {
+    padding: 12px;
+  }
+
+  .operational-stats .stat-top {
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+
+  .push-control {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .push-control .button,
+  .push-control p {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .section-heading .text-link,
+  .tabs a {
+    font-size: var(--text-xs);
+  }
+
+  .button-large,
+  .button.button-large,
+  .primary-actions > .form-stack > .button.button-large,
+  .confirmation-actions .button.button-large,
+  .form-end > .button.button-large {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Task 8: cabeçalho, abas e conteúdo do chamado */
+.ticket-header > div {
+  min-width: 0;
+  width: 100%;
+}
+
+.ticket-header h1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.ticket-header-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.ticket-header-urgency {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.ticket-header-urgency[data-tinted='true'] {
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+
+.ticket-header-urgency[data-tinted='true'][data-urgency='BLOQUEADO'] {
+  color: var(--urgent-bloqueado-text);
+  background: var(--urgent-bloqueado-bg);
+}
+
+.ticket-header-urgency[data-tinted='true'][data-urgency='PARCIAL'] {
+  color: var(--urgent-parcial-text);
+  background: var(--urgent-parcial-bg);
+}
+
+.ticket-tabs a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  font-size: var(--text-sm);
+}
+
+.ticket-tabs a[aria-current='page'] {
+  color: var(--green-dark);
+  font-weight: 700;
+  border-color: var(--green-dark);
+}
+
+.ticket-tabs a:focus-visible {
+  outline: 2px solid var(--green-dark);
+  outline-offset: -3px;
+}
+
+.ticket-tab-count {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 5px;
+  border-radius: 10px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--green-dark);
+  background: var(--status-em-atendimento-bg);
+}
+
+.ticket-tab-content {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ticket-detail-page .ticket-facts small {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.ticket-data-details + .ticket-data-details {
+  margin-top: 24px;
+}
+
+.ticket-data-details > summary {
+  cursor: pointer;
+  padding: 12px 0;
+  min-height: 48px;
+}
+
+.ticket-data-details > summary h2 {
+  display: inline;
+  font-size: var(--text-md);
+}
+
+.ticket-data-details > summary > span {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  margin-top: 4px;
+}
+
+@media (width < 700px) {
+  .ticket-detail-page {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+
+  .ticket-detail-page :is(input, select, textarea, button, summary, a) {
+    scroll-margin-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+
+  .ticket-tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    display: flex;
+    gap: 0;
+    margin: 0;
+    min-height: 64px;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--white);
+    border-top: 1px solid var(--muted);
+    border-bottom: 0;
+  }
+
+  .ticket-tabs a {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 64px;
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 2px;
+    border-bottom: 0;
+    border-top: 3px solid transparent;
+    font-size: 12px;
+  }
+
+  .ticket-tabs a > svg {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+}
+
+/* Task 9: ação do momento, resolução e mais ações */
+.ticket-detail-page {
+  --ticket-tabs-height: 65px;
+  --ticket-action-height: calc(var(--button-large-height) + 25px);
+}
+
+.ticket-action-bar {
+  margin-bottom: 22px;
+}
+
+.ticket-action-bar > .form-stack {
+  margin: 0;
+}
+
+.ticket-action-bar .button.button-large {
+  min-height: var(--button-large-height);
+}
+
+.ticket-atendimento-main {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
+.ticket-summary {
+  display: none;
+}
+
+#resolver {
+  scroll-margin-top: 24px;
+}
+
+.resolution-block h2 {
+  margin: 0 0 18px;
+  font-size: var(--text-md);
+  color: var(--green-dark);
+}
+
+.resolution-open {
+  border-left: 4px solid var(--green);
+  padding-left: 18px;
+}
+
+.primary-actions > .action-details:first-child {
+  margin-top: 0;
+}
+
+.primary-actions .resolution-block:not(:first-child) {
+  margin-top: 24px;
+}
+
+.more-actions > summary,
+.resolution-block > summary.resolve-summary {
+  min-height: var(--button-height);
+  font-size: var(--text-button);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.more-actions > summary::-webkit-details-marker,
+.resolution-block > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* One disclosure indicator for every collapsible summary: a decorative chevron (no text, so
+   screen readers skip it) that turns upward while the details are open. */
+.action-details > summary,
+.more-actions > summary,
+.resolution-block > summary.resolve-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+}
+
+.ticket-data-details > summary {
+  position: relative;
+  padding-right: 36px;
+  list-style: none;
+}
+
+.action-details > summary::-webkit-details-marker,
+.ticket-data-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.action-details > summary::after,
+.more-actions > summary::after,
+.ticket-data-details > summary::after {
+  content: '';
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-3px) rotate(45deg);
+}
+
+.ticket-data-details > summary::after {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  margin-top: -4px;
+}
+
+.action-details[open] > summary::after,
+.more-actions[open] > summary::after,
+.ticket-data-details[open] > summary::after {
+  transform: translateY(3px) rotate(-135deg);
+}
+
+.more-actions > summary:focus-visible,
+.resolution-block > summary:focus-visible {
+  outline: 2px solid var(--green-dark);
+  outline-offset: 3px;
+}
+
+.more-actions .action-details > summary {
+  min-height: var(--button-height);
+  font-size: var(--text-sm);
+}
+
+@media (width < 700px) {
+  .ticket-action-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--ticket-tabs-height) + env(safe-area-inset-bottom));
+    z-index: 10;
+    margin: 0;
+    padding: 12px;
+    max-height: 40vh;
+    overflow-y: auto;
+    background: var(--white);
+    border-top: 1px solid var(--muted);
+  }
+
+  .ticket-action-bar .button {
+    width: 100%;
+  }
+
+  .ticket-detail-page.has-action-bar {
+    padding-bottom: calc(
+      var(--ticket-tabs-height) + var(--ticket-action-height) + env(safe-area-inset-bottom) + 24px
+    );
+  }
+
+  .has-action-bar :is(input, select, textarea, button, summary, a, [tabindex]) {
+    scroll-margin-bottom: calc(
+      var(--ticket-tabs-height) + var(--ticket-action-height) + env(safe-area-inset-bottom) + 24px
+    );
+  }
+}
+
+@media (width >= 700px) {
+  .ticket-atendimento-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(190px, 260px);
+    align-items: start;
+    gap: 22px;
+  }
+
+  .ticket-summary {
+    display: block;
+    min-width: 0;
+  }
+
+  .ticket-summary h2 {
+    margin: 0 0 18px;
+    font-size: var(--text-md);
+  }
+
+  .ticket-summary dl,
+  .ticket-summary dd,
+  .ticket-summary dd p {
+    margin: 0;
+  }
+
+  .ticket-summary dt {
+    color: var(--muted);
+    font-size: var(--text-xs);
+    margin-top: 16px;
+  }
+
+  .ticket-summary dd {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Filtros em gaveta */
+.management-filter-bar {
+  margin-bottom: 16px;
+}
+.filter-drawer-footer > span:not(.sr-only) {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.queue-filter-bar {
+  display: flex;
+  align-items: end;
+  gap: 16px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.queue-filter-bar .queue-search {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.queue-filter-bar input,
+.filter-drawer select,
+.filter-drawer input {
+  min-height: 48px;
+  font-size: var(--text-md);
+}
+.filter-trigger {
+  flex: none;
+}
+.filter-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(400px, 100%);
+  height: 100dvh;
+  max-width: 100%;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--border);
+  color: var(--ink);
+  background: var(--white);
+}
+.filter-drawer::backdrop {
+  background: var(--green-dark, #124f42);
+  opacity: 0.45;
+}
+.filter-drawer[open] {
+  animation: filter-drawer-enter 160ms ease-out;
+}
+.filter-drawer-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.filter-drawer-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.filter-drawer-header h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.filter-drawer .filter-close {
+  width: 48px;
+  padding: 0;
+}
+.filter-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px;
+}
+.drawer-filter-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.filter-drawer label {
+  font-size: var(--text-sm);
+}
+.filter-drawer-footer {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 12px 20px max(16px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--white);
+  font-size: var(--text-sm);
+}
+.filter-drawer-footer .text-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  font-size: var(--text-sm);
+}
+.active-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+}
+.active-filter-chips li {
+  min-width: 0;
+  max-width: 100%;
+}
+.active-filter-chips a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--status-em-atendimento-bg);
+  color: var(--green-dark);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.active-filter-chips svg {
+  flex: none;
+}
+.auto-apply-form[aria-busy='true'] ~ .list-panel {
+  opacity: 0.6;
+}
+@keyframes filter-drawer-enter {
+  from {
+    transform: translateY(12px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@media (max-width: 699px) {
+  .queue-filter-bar {
+    flex-wrap: wrap;
+    padding: 16px;
+    gap: 12px;
+  }
+  .queue-filter-bar .queue-search {
+    flex-basis: 100%;
+  }
+  .filter-drawer {
+    inset: auto 0 0;
+    width: 100%;
+    height: 85dvh;
+    max-height: 85dvh;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 20px 20px 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .filter-drawer[open] {
+    animation: none;
+  }
+}

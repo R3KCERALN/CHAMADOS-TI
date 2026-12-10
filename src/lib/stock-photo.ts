@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import { AppError } from './errors';
-export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
+export const PHOTO_TARGET_BYTES = 400 * 1024;
 export type ProcessedPhoto = { data: Buffer; mime: 'image/webp'; size: number };
 export function detectImageType(
   bytes: Uint8Array,
@@ -18,17 +19,33 @@ export function detectImageType(
 }
 export async function processAuthorizationPhoto(bytes: Uint8Array): Promise<ProcessedPhoto> {
   if (bytes.length > MAX_PHOTO_BYTES)
-    throw new AppError('A foto passa de 5 MB. Tire um print menor ou reduza a imagem.');
+    throw new AppError('A foto passa de 4 MB. Tire um print menor ou reduza a imagem.');
   if (!detectImageType(bytes)) throw new AppError('Envie uma imagem JPEG, PNG ou WebP.');
   try {
-    for (const side of [1600, 1200, 800]) {
-      const data = await sharp(bytes, { limitInputPixels: 40_000_000, failOn: 'error' })
-        .rotate()
+    const decoded = await sharp(bytes, { limitInputPixels: 40_000_000, failOn: 'error' })
+      .rotate()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const pipeline = sharp(decoded.data, { raw: decoded.info });
+    let smallest: Buffer | undefined;
+    for (const [side, quality] of [
+      [1600, 80],
+      [1600, 65],
+      [1600, 50],
+      [1200, 65],
+      [1200, 50],
+      [800, 50],
+    ]) {
+      const data = await pipeline
+        .clone()
         .resize({ width: side, height: side, fit: 'inside', withoutEnlargement: true })
-        .webp({ quality: 80 })
+        .webp({ quality })
         .toBuffer();
-      if (data.length <= 2 * 1024 * 1024) return { data, mime: 'image/webp', size: data.length };
+      if (!smallest || data.length < smallest.length) smallest = data;
+      if (data.length <= PHOTO_TARGET_BYTES) return { data, mime: 'image/webp', size: data.length };
     }
+    if (smallest && smallest.length <= 2 * 1024 * 1024)
+      return { data: smallest, mime: 'image/webp', size: smallest.length };
   } catch {
     throw new AppError('Não foi possível ler esta imagem.');
   }

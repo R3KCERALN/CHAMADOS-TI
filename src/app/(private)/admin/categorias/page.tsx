@@ -15,17 +15,21 @@ export default async function CategoriesPage({
   if (user.role !== 'ADMIN') notFound();
   const params = await searchParams;
   const page = Math.max(1, Math.min(100000, Math.trunc(Number(params.pagina)) || 1));
-  const [teams, categories, total] = await Promise.all([
+  const [teams, allCategories] = await Promise.all([
     teamOptions(db, user.organizationId),
     db.category.findMany({
       where: { organizationId: user.organizationId },
-      // Team keys sort Elétrica before TI; descending shows TI first, as everywhere else.
-      orderBy: [{ team: { key: 'desc' } }, { name: 'asc' }],
-      take: 20,
-      skip: (page - 1) * 20,
+      orderBy: { name: 'asc' },
     }),
-    db.category.count({ where: { organizationId: user.organizationId } }),
   ]);
+  // Canonical team order (TI, Elétrica, Frota, Obras) comes from teamOptions, then name asc inside
+  // each team (stable sort over the name-ordered rows). Few categories exist, so paging happens here.
+  const teamRank = new Map(teams.map((team, index) => [team.id, index]));
+  const rank = (teamId: string) => teamRank.get(teamId) ?? teams.length;
+  const total = allCategories.length;
+  const categories = [...allCategories]
+    .sort((a, b) => rank(a.teamId) - rank(b.teamId))
+    .slice((page - 1) * 20, page * 20);
   return (
     <>
       <div className="page-heading">

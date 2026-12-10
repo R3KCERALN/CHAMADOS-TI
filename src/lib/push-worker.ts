@@ -4,6 +4,7 @@ import { db } from './db';
 import { APP_ORGANIZATION_ID } from './config';
 import { pushConfig, validPushEndpoint } from './push-config';
 import { ticketNumber } from './labels';
+import { runConfirmationSweep } from './confirmation-sweep';
 
 export type PushSender = (
   subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
@@ -28,6 +29,8 @@ const titles: Record<string, string> = {
   EQUIPE_ALTERADA: 'Chamado recebido de outra equipe',
   COMENTARIO: 'Novo comentário',
   RESOLVIDO: 'Chamado resolvido',
+  REABERTO: 'Chamado reaberto',
+  CONFIRMACAO_LEMBRETE: 'Confirme o chamado resolvido',
 };
 
 export async function dispatchPushBatch(sender: PushSender = send) {
@@ -113,8 +116,12 @@ export async function dispatchPushBatch(sender: PushSender = send) {
           await finish('CANCELLED');
           return;
         }
+        const title =
+          event.type === 'RESOLVIDO' && ticket.confirmationStatus === 'PENDENTE'
+            ? 'Chamado resolvido, confirme'
+            : titles[event.type] || 'Chamado atualizado';
         payload = JSON.stringify({
-          title: `${ticketNumber(ticket.number)} · ${titles[event.type] || 'Chamado atualizado'}`,
+          title: `${ticketNumber(ticket.number)} · ${title}`,
           body: ticket.company?.displayName || 'Central de Suporte',
           url: `/notificacoes/${ticket.id}`,
           tag: event.id,
@@ -154,27 +161,36 @@ export async function dispatchPushBatch(sender: PushSender = send) {
   return jobs.length;
 }
 
+export async function cleanupPushBookkeeping(): Promise<void> {
+  // Delivery bookkeeping is short lived; ticket audit remains untouched.
+  await db.$executeRaw`DELETE FROM "PushDelivery" WHERE id IN (
+          SELECT d.id FROM "PushDelivery" d JOIN "PushSubscription" s ON s.id=d."subscriptionId"
+          WHERE s."organizationId"=${APP_ORGANIZATION_ID} AND d."createdAt"<CURRENT_TIMESTAMP-INTERVAL '7 days' LIMIT 1000)`;
+  await db.$executeRaw`DELETE FROM "PushSubscription" WHERE id IN (
+          SELECT id FROM "PushSubscription" WHERE "organizationId"=${APP_ORGANIZATION_ID}
+          AND NOT active AND "updatedAt"<CURRENT_TIMESTAMP-INTERVAL '7 days' LIMIT 1000)`;
+}
+
 export function startPushWorker() {
   if (process.env.NEXT_PHASE === 'phase-production-build') return;
   if (!pushConfig() || process.env.PUSH_WORKER_ENABLED === 'false') return;
   const state = globalThis as unknown as { pushWorker?: ReturnType<typeof setInterval> };
   if (state.pushWorker) return;
   let running = false,
-    lastCleanup = 0;
+    lastCleanup = 0,
+    lastSweep = 0;
   const tick = async () => {
     if (running) return;
     running = true;
     try {
       await dispatchPushBatch();
       if (Date.now() - lastCleanup > 3600000) {
-        // Delivery bookkeeping is short lived; ticket audit remains untouched.
-        await db.$executeRaw`DELETE FROM "PushDelivery" WHERE id IN (
-          SELECT d.id FROM "PushDelivery" d JOIN "PushSubscription" s ON s.id=d."subscriptionId"
-          WHERE s."organizationId"=${APP_ORGANIZATION_ID} AND d."createdAt"<CURRENT_TIMESTAMP-INTERVAL '7 days' LIMIT 1000)`;
-        await db.$executeRaw`DELETE FROM "PushSubscription" WHERE id IN (
-          SELECT id FROM "PushSubscription" WHERE "organizationId"=${APP_ORGANIZATION_ID}
-          AND NOT active AND "updatedAt"<CURRENT_TIMESTAMP-INTERVAL '7 days' LIMIT 1000)`;
+        await cleanupPushBookkeeping();
         lastCleanup = Date.now();
+      }
+      if (Date.now() - lastSweep > 15 * 60 * 1000) {
+        await runConfirmationSweep();
+        lastSweep = Date.now();
       }
     } catch {
       console.error('push_worker_failed');

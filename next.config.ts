@@ -2,12 +2,16 @@ import type { NextConfig } from 'next';
 const config: NextConfig = {
   output: process.env.BUILD_STANDALONE === 'true' ? 'standalone' : undefined,
   poweredByHeader: false,
+  images: { unoptimized: true },
   experimental: { serverActions: { bodySizeLimit: '128kb' } },
   async headers() {
     return [
       {
         source: '/:path*',
         headers: [
+          ...(process.env.APP_ENV === 'production'
+            ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000' }]
+            : []),
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Referrer-Policy', value: 'same-origin' },

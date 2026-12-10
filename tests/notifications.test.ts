@@ -210,7 +210,11 @@ test('atendimento rápido registrado ou textual não alerta toda a equipe nem cr
     assert.deepEqual(await recipients(ticket.id, 'CRIADO'), []);
     if (textual) {
       await service.addComment(tech, ticket.id, 'Atendimento concluído');
-      await service.changeStatus(tech, ticket.id, { status: 'RESOLVIDO' });
+      await service.changeStatus(tech, ticket.id, {
+        status: 'RESOLVIDO',
+        note: 'Serviço concluído no teste.',
+        complexity: 'BAIXA',
+      });
       assert.deepEqual(await recipients(ticket.id, 'COMENTARIO'), []);
       assert.deepEqual(await recipients(ticket.id, 'RESOLVIDO'), []);
       assert.equal(await db.user.count(), count);
@@ -230,9 +234,61 @@ test('transferência, apoio, comentários e resolução usam destinatários corr
   await service.addComment(support, ticket.id, 'Vamos verificar');
   const comments = await recipients(ticket.id, 'COMENTARIO');
   assert.ok(comments.includes(employee));
-  await service.changeStatus(support, ticket.id, { status: 'RESOLVIDO' });
+  await service.changeStatus(support, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   assert.deepEqual(await recipients(ticket.id, 'RESOLVIDO'), [employee]);
 });
+for (const scenario of ['pending', 'tech', 'admin', 'confirmed'] as const) {
+  test(`push de resolução usa a confirmação no despacho: ${scenario}`, async () => {
+    await makeDue();
+    while (await dispatchPushBatch(async () => {})) {
+      /* drain earlier fixtures */
+    }
+    const requester = scenario === 'tech' ? tech : scenario === 'admin' ? admin : employee;
+    const ticket = await service.createTicket(requester, {
+      description: 'Descrição confidencial da resolução',
+      impact: 'BAIXO',
+      companyId: company,
+      teamId: tiTeam,
+    });
+    await service.claimTicket(support, ticket.id);
+    await service.changeStatus(support, ticket.id, {
+      status: 'RESOLVIDO',
+      complexity: 'BAIXA',
+      note: 'Relatório confidencial da resolução.',
+    });
+    if (scenario === 'confirmed') await service.confirmResolution(employee, ticket.id);
+    const event = await db.ticketEvent.findFirstOrThrow({
+      where: { ticketId: ticket.id, type: 'RESOLVIDO' },
+    });
+    const sent: string[] = [];
+    await makeDue();
+    while (
+      await dispatchPushBatch(async (_, payload) => {
+        if (JSON.parse(payload).tag === event.id) sent.push(payload);
+      })
+    ) {
+      /* drain */
+    }
+    assert.equal(sent.length, 1);
+    const payload = JSON.parse(sent[0]);
+    assert.equal(
+      payload.title.split(' · ')[1],
+      scenario === 'pending' ? 'Chamado resolvido, confirme' : 'Chamado resolvido',
+    );
+    assert.deepEqual(Object.keys(payload).sort(), ['body', 'tag', 'title', 'url']);
+    assert.equal(payload.body, 'Filial Push');
+    assert.equal(payload.url, `/notificacoes/${ticket.id}`);
+    assert.ok(!sent[0].includes(ticket.description));
+    assert.ok(!sent[0].includes('Relatório confidencial'));
+    assert.ok(!sent[0].includes('Push FUNCIONARIO'));
+    assert.ok(!sent[0].includes('Push TI'));
+    assert.ok(!sent[0].includes('Push ADMIN'));
+  });
+}
 test('enfileiramento é idempotente por evento e dispositivo', async () => {
   const ticket = await open();
   const event = await db.ticketEvent.findFirstOrThrow({
@@ -301,7 +357,11 @@ test('revisão operacional muda em todos os eventos, somente no escopo permitido
   await changed();
   await service.changeStatus(support, ticket.id, { status: 'EM_ATENDIMENTO' });
   await changed();
-  await service.changeStatus(support, ticket.id, { status: 'RESOLVIDO' });
+  await service.changeStatus(support, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   await changed();
   assert.notEqual(await operationalRevision(employee), own);
   assert.equal(await operationalRevision(other), unrelated);

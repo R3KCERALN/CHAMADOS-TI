@@ -1,3 +1,4 @@
+import { schedulePushDispatch } from '@/lib/push-dispatch';
 import { apiError, operationalSession, privateHeaders, verifyOrigin } from '@/lib/api-auth';
 import { AppError } from '@/lib/errors';
 import { MAX_PHOTO_BYTES, processAuthorizationPhoto } from '@/lib/stock-photo';
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
       },
       processed,
     );
+    schedulePushDispatch();
     return Response.json({ ok: true, movementId: movement.id }, { headers: privateHeaders });
   } catch (error) {
     return apiError(error);

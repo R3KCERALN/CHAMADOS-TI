@@ -20,3 +20,7 @@ playwright-report/
 backups/
 *.dump
 *.cms
+
+.vercel/
+.supabase/
+supabase/.temp/
