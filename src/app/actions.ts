@@ -163,7 +163,7 @@ export async function createTicketAction(_: FormState, form: FormData): Promise<
   let id = '';
   try {
     await sameOrigin();
-    const user = await requireActionUser(['ADMIN', 'TI', 'FUNCIONARIO']);
+    const user = await requireActionUser(['ADMIN', 'TI', 'FUNCIONARIO', 'GESTOR']);
     const ticket = await service.createTicket(
       user.id,
       {

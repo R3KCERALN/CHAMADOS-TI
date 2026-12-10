@@ -617,3 +617,106 @@ test('entrada ou desativação antes do envio cancela o aviso pendente', async (
     );
   }
 });
+
+// Create via ADMIN and set the persisted requester to isolate notification gates from creation.
+async function managerTicket(manager: string) {
+  const ticket = await service.createTicket(admin, {
+    description: 'Solicitação confidencial do gestor.',
+    impact: 'BAIXO',
+    teamId: tiTeam,
+    companyId: company,
+  });
+  const requester = await db.user.findUniqueOrThrow({ where: { id: manager } });
+  return db.ticket.update({
+    where: { id: ticket.id },
+    data: { requesterId: manager, requesterName: requester.name },
+  });
+}
+
+test('push de chamado do GESTOR inclui só o solicitante e preserva destinatários técnicos e ADMIN', async () => {
+  const manager = await person('GESTOR');
+  const otherManager = await person('GESTOR');
+  for (const id of [manager, otherManager]) await subscribe(id);
+  const employeeTicket = await open();
+  const ticket = await managerTicket(manager);
+  const createdRecipients = await recipients(ticket.id, 'CRIADO');
+  assert.deepEqual(createdRecipients, await recipients(employeeTicket.id, 'CRIADO'));
+  for (const id of [tech, support]) assert.ok(createdRecipients.includes(id));
+  for (const id of [admin, manager, otherManager, employee])
+    assert.ok(!createdRecipients.includes(id));
+  await service.claimTicket(admin, ticket.id);
+  await service.setSupport(admin, ticket.id, tech, true);
+  await service.addComment(manager, ticket.id, 'Preciso de ajuda.');
+  assert.deepEqual(await recipients(ticket.id, 'COMENTARIO'), [admin, tech].sort());
+  await service.addComment(tech, ticket.id, 'Estamos verificando.');
+  assert.deepEqual(await recipients(ticket.id, 'COMENTARIO'), [admin, tech, manager].sort());
+  await service.changeStatus(admin, ticket.id, {
+    status: 'RESOLVIDO',
+    complexity: 'BAIXA',
+    note: 'Serviço concluído no teste.',
+  });
+  assert.deepEqual(await recipients(ticket.id, 'RESOLVIDO'), [manager]);
+  assert.ok(!(await recipients(ticket.id, 'RESOLVIDO')).includes(otherManager));
+  assert.ok(!(await recipients(ticket.id, 'RESOLVIDO')).includes(employee));
+});
+
+test('operationalRevision do GESTOR usa revisão do usuário e ignora eventos alheios', async () => {
+  const manager = await person('GESTOR');
+  const otherManager = await person('GESTOR');
+  const before = await operationalRevision(manager);
+  const otherBefore = await operationalRevision(otherManager);
+  await open();
+  assert.equal(await operationalRevision(manager), before);
+  const ticket = await managerTicket(manager);
+  const ownBefore = await operationalRevision(manager);
+  await service.addComment(tech, ticket.id, 'Atualização do próprio chamado.');
+  const ownAfter = await operationalRevision(manager);
+  assert.notEqual(ownAfter, ownBefore);
+  const user = await db.user.findUniqueOrThrow({ where: { id: manager } });
+  assert.equal(ownAfter.split(':')[0], String(user.ticketRevision));
+  assert.equal(await operationalRevision(otherManager), otherBefore);
+  await open();
+  assert.equal(await operationalRevision(manager), ownAfter);
+});
+
+test('dispatcher canRead permite o GESTOR solicitante e cancela outro GESTOR e FUNCIONARIO', async () => {
+  await makeDue();
+  while (await dispatchPushBatch(async () => {})) {
+    /* drain earlier fixtures */
+  }
+  const manager = await person('GESTOR');
+  const otherManager = await person('GESTOR');
+  const ownSub = await subscribe(manager);
+  const otherSub = await subscribe(otherManager);
+  const employeeSub = await db.pushSubscription.findFirstOrThrow({
+    where: { userId: employee, active: true },
+  });
+  const ticket = await managerTicket(manager);
+  const event = await db.ticketEvent.create({
+    data: { ticketId: ticket.id, actorId: tech, type: 'COMENTARIO' },
+  });
+  // Persist stale/overbroad outbox deliveries: dispatch must independently recheck read scope.
+  await db.pushDelivery.createMany({
+    data: [ownSub.id, otherSub.id, employeeSub.id].map((subscriptionId) => ({
+      eventId: event.id,
+      subscriptionId,
+    })),
+  });
+  await makeDue();
+  const sent: string[] = [];
+  while (
+    await dispatchPushBatch(async (sub, payload) => {
+      if (JSON.parse(payload).tag === event.id) sent.push(sub.endpoint);
+    })
+  ) {
+    /* drain */
+  }
+  assert.deepEqual(sent, [ownSub.input.endpoint]);
+  const jobs = await db.pushDelivery.findMany({
+    where: { eventId: event.id },
+    include: { subscription: true },
+  });
+  assert.equal(jobs.length, 3);
+  for (const job of jobs)
+    assert.equal(job.status, job.subscription.userId === manager ? 'SENT' : 'CANCELLED');
+});

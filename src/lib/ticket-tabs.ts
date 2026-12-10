@@ -1,15 +1,16 @@
 import type { Role } from '../generated/prisma/client';
+import { isRequesterRole } from './requester';
 
 export type TicketTab = 'atendimento' | 'historico' | 'detalhes';
 
 export function parseTicketTab(value: string | string[] | undefined, role: Role): TicketTab {
   if (value === 'historico') return 'historico';
-  if (value === 'detalhes' && role !== 'FUNCIONARIO') return 'detalhes';
+  if (value === 'detalhes' && !isRequesterRole(role)) return 'detalhes';
   return 'atendimento';
 }
 
 export function ticketTabs(role: Role): TicketTab[] {
-  return role === 'FUNCIONARIO'
+  return isRequesterRole(role)
     ? ['atendimento', 'historico']
     : ['atendimento', 'historico', 'detalhes'];
 }

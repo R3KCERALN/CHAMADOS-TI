@@ -5,6 +5,7 @@ import { APP_ORGANIZATION_ID } from './config';
 import { pushConfig, validPushEndpoint } from './push-config';
 import { ticketNumber } from './labels';
 import { runConfirmationSweep } from './confirmation-sweep';
+import { isRequesterRole } from './requester';
 
 export type PushSender = (
   subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
@@ -95,7 +96,7 @@ export async function dispatchPushBatch(sender: PushSender = send) {
           (user.role === 'TI' &&
             (user.teamId === ticket.teamId ||
               ticket.participants.some((p) => p.userId === user.id))) ||
-          (user.role === 'FUNCIONARIO' && ticket.requesterId === user.id);
+          (isRequesterRole(user.role) && ticket.requesterId === user.id);
         const stillRecipient =
           !['CRIADO', 'EQUIPE_ALTERADA'].includes(event.type) ||
           (user.role === 'TI' && user.teamId === ticket.teamId);

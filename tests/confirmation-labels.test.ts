@@ -52,3 +52,13 @@ test('needsRequesterConfirmation exige solicitante FUNCIONARIO ativo e diferente
   assert.equal(needsRequesterConfirmation({ ...base, requesterRole: 'TI' }), false);
   assert.equal(needsRequesterConfirmation({ ...base, actorId: 'r' }), false);
 });
+
+for (const role of ['GESTOR', 'FUNCIONARIO', 'TI', 'ADMIN'] as const) {
+  test(`needsRequesterConfirmation applies requester rules to ${role}`, () => {
+    const input = { requesterId: 'r', requesterActive: true, requesterRole: role, actorId: 't' };
+    assert.equal(needsRequesterConfirmation(input), role === 'GESTOR' || role === 'FUNCIONARIO');
+    assert.equal(needsRequesterConfirmation({ ...input, requesterActive: false }), false);
+    assert.equal(needsRequesterConfirmation({ ...input, actorId: 'r' }), false);
+    assert.equal(needsRequesterConfirmation({ ...input, requesterId: null }), false);
+  });
+}

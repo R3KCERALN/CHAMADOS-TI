@@ -13,7 +13,7 @@ const roleCases: { role: Role; tabs: TicketTab[]; details: TicketTab }[] = [
   { role: 'FUNCIONARIO', tabs: ['atendimento', 'historico'], details: 'atendimento' },
   { role: 'TI', tabs: ['atendimento', 'historico', 'detalhes'], details: 'detalhes' },
   { role: 'ADMIN', tabs: ['atendimento', 'historico', 'detalhes'], details: 'detalhes' },
-  { role: 'GESTOR', tabs: ['atendimento', 'historico', 'detalhes'], details: 'detalhes' },
+  { role: 'GESTOR', tabs: ['atendimento', 'historico'], details: 'atendimento' },
 ];
 
 for (const { role, tabs, details } of roleCases) {

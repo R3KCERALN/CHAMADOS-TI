@@ -285,12 +285,42 @@ test('database ties a ticket vehicle to the same organization and to the Frota t
     /Organizational reference mismatch/,
   );
 });
-test('GESTOR cannot list vehicle options', async () => {
-  await assert.rejects(
-    vehicleOptions(manager),
-    (e: Error & { status?: number }) =>
-      e.status === 403 && e.message === 'Você não tem permissão para esta operação.',
+test('GESTOR lists only active vehicle options of the own organization', async () => {
+  const active = await saveVehicle(admin, { code: codeOf('G1'), description: 'Veículo ativo' });
+  const inactive = await saveVehicle(admin, {
+    code: codeOf('G2'),
+    description: 'Veículo inativo',
+    active: false,
+  });
+  const foreign = await saveVehicle(foreignAdmin, {
+    code: codeOf('G3'),
+    description: 'Veículo externo',
+  });
+  const options = await vehicleOptions(manager);
+  assert.deepEqual(
+    options.find((v) => v.id === active.id),
+    {
+      id: active.id,
+      code: active.code,
+      description: active.description,
+    },
   );
+  assert.ok(!options.some((v) => v.id === inactive.id || v.id === foreign.id));
+  for (const option of options)
+    assert.deepEqual(Object.keys(option).sort(), ['code', 'description', 'id']);
+  for (const user of [employee, tech, admin]) assert.deepEqual(await vehicleOptions(user), options);
+  const forbidden = (error: unknown) =>
+    error instanceof Error && 'status' in error && error.status === 403;
+  await assert.rejects(
+    saveVehicle(manager, { code: codeOf('G4'), description: 'Cadastro proibido' }),
+    forbidden,
+  );
+  await assert.rejects(
+    saveVehicle(manager, { id: active.id, description: 'Alteração proibida' }),
+    forbidden,
+  );
+  await assert.rejects(adminVehicles(manager, {}), forbidden);
+  assert.deepEqual(await db.vehicle.findUniqueOrThrow({ where: { id: active.id } }), active);
 });
 
 type Failure = Error & { status?: number };

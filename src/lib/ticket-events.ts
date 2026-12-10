@@ -1,4 +1,5 @@
-import type { Prisma, TicketEvent } from '@/generated/prisma/client';
+import { Role, type Prisma, type TicketEvent } from '@/generated/prisma/client';
+import { isRequesterRole } from './requester';
 
 export async function recordTicketEvent(
   tx: Prisma.TransactionClient,
@@ -62,7 +63,10 @@ export async function queueEventNotifications(tx: Prisma.TransactionClient, even
             organization: { active: true },
             OR: [
               { role: { in: ['TI', 'ADMIN'] } },
-              { role: 'FUNCIONARIO', id: ticket.requesterId || '' },
+              {
+                role: { in: Object.values(Role).filter(isRequesterRole) },
+                id: ticket.requesterId || '',
+              },
             ],
           },
         ],

@@ -3,6 +3,7 @@ import { recordTicketEvent } from './ticket-events';
 import { resolvePeriod } from './period';
 import { db } from './db';
 import { actor } from './access';
+import { isRequesterRole } from './requester';
 import { resolveLocation, validateUserLocations } from './organization-service';
 import { AppError } from './errors';
 import { requireTeam } from './teams';
@@ -244,7 +245,11 @@ export async function createTicket(actorId: string, input: unknown, requesterId?
     const quick = !!requesterId || !!data.quick || !!data.requesterName;
     // Quick service makes the author the assignee: same team-change lock as a claim.
     if (quick) await lockAssignee(tx, actorId);
-    const user = await actor(tx, actorId, quick ? techRoles : ['FUNCIONARIO', 'TI', 'ADMIN']);
+    const user = await actor(
+      tx,
+      actorId,
+      quick ? techRoles : ['FUNCIONARIO', 'GESTOR', 'TI', 'ADMIN'],
+    );
     const requester = requesterId
       ? await tx.user.findFirst({
           where: { id: requesterId, active: true, organizationId: user.organizationId },
@@ -319,7 +324,7 @@ export async function createTicket(actorId: string, input: unknown, requesterId?
 }
 type Viewer = { id: string; role: Role; teamId: string | null };
 // Read scope: ADMIN sees everything; a technician sees the own team's tickets plus the ones
-// where they are support; the employee sees only the own requests; GESTOR has no detail.
+// where they are support; requester roles see only their own requests.
 export function canSee(user: Viewer, ticket: Ticket & { participants: { userId: string }[] }) {
   if (user.role === 'ADMIN') return true;
   if (user.role === 'TI')
@@ -327,7 +332,7 @@ export function canSee(user: Viewer, ticket: Ticket & { participants: { userId: 
       (!!user.teamId && ticket.teamId === user.teamId) ||
       ticket.participants.some((p) => p.userId === user.id)
     );
-  return user.role === 'FUNCIONARIO' && ticket.requesterId === user.id;
+  return isRequesterRole(user.role) && ticket.requesterId === user.id;
 }
 function visible(user: Viewer, ticket: Ticket & { participants: { userId: string }[] }) {
   if (!canSee(user, ticket)) throw new AppError('Chamado não encontrado.', 404);
@@ -389,20 +394,19 @@ export async function listTickets(
   page = 1,
   input: Record<string, string | undefined> = {},
 ) {
-  const user = await actor(db, actorId, ['ADMIN', 'TI', 'FUNCIONARIO']);
-  const where: Prisma.TicketWhereInput =
-    user.role === 'FUNCIONARIO'
-      ? { requesterId: user.id }
-      : filter === 'novos'
-        ? { status: 'NOVO' }
-        : filter === 'meus'
-          ? {
-              OR: [{ assigneeId: user.id }, { participants: { some: { userId: user.id } } }],
-              status: { not: 'RESOLVIDO' },
-            }
-          : filter === 'aguardando'
-            ? { status: 'AGUARDANDO' }
-            : {};
+  const user = await actor(db, actorId, ['ADMIN', 'TI', 'FUNCIONARIO', 'GESTOR']);
+  const where: Prisma.TicketWhereInput = isRequesterRole(user.role)
+    ? { requesterId: user.id }
+    : filter === 'novos'
+      ? { status: 'NOVO' }
+      : filter === 'meus'
+        ? {
+            OR: [{ assigneeId: user.id }, { participants: { some: { userId: user.id } } }],
+            status: { not: 'RESOLVIDO' },
+          }
+        : filter === 'aguardando'
+          ? { status: 'AGUARDANDO' }
+          : {};
   // Queue views are the technician's team; "meus"/"apoio" already include support tickets of
   // the other team and the assignee views only match the technician's own tickets.
   if (
@@ -410,7 +414,7 @@ export async function listTickets(
     !['meus', 'apoio', 'atendimento', 'minha-espera', 'resolvidos-hoje'].includes(filter)
   )
     where.teamId = user.teamId ?? '';
-  if (user.role !== 'FUNCIONARIO') {
+  if (!isRequesterRole(user.role)) {
     if (filter === 'atendimento')
       Object.assign(where, { assigneeId: user.id, status: 'EM_ATENDIMENTO' });
     if (filter === 'minha-espera')
@@ -481,7 +485,7 @@ export async function listTickets(
       },
       // Triage queue: the oldest NOVO first; ties and every other list stay stable by id.
       orderBy:
-        user.role !== 'FUNCIONARIO' && filter === 'novos'
+        !isRequesterRole(user.role) && filter === 'novos'
           ? [{ createdAt: 'asc' }, { id: 'asc' }]
           : [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 20,
@@ -582,7 +586,7 @@ export async function changeStatus(actorId: string, ticketId: string, input: unk
     if (data.status === 'RESOLVIDO' && !complexity)
       throw new AppError('Classifique a complexidade antes de resolver.');
     const occurredAt = new Date();
-    // Only an active FUNCIONARIO requester, other than the resolver, is asked to confirm. The
+    // Only an active requester-role user, other than the resolver, is asked to confirm. The
     // requester comes from the locked ticket, never from the client.
     const requester =
       data.status === 'RESOLVIDO' && ticket.requesterId
