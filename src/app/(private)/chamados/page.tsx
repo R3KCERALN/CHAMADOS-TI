@@ -158,7 +158,7 @@ export default async function TicketsPage({
             <Link href="/atendimento-rapido" className="button primary">
               <Plus size={18} /> Atendimento rápido
             </Link>
-            <Link href="/chamados/novo" className="button">
+            <Link href="/chamados/novo" className="button secondary">
               <Plus size={18} /> Abrir chamado
             </Link>
           </div>

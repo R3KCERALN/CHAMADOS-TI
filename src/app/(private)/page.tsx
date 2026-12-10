@@ -144,11 +144,19 @@ export default async function HomePage() {
       </div>
       <section className={`hero simple-hero ${employee ? 'employee-hero' : 'tech-hero'}`}>
         <div>
-          <h2>{employee ? 'Precisa de ajuda?' : 'Registre um atendimento'}</h2>
+          <h2>
+            {employee
+              ? 'Precisa de ajuda?'
+              : user.role === 'ADMIN'
+                ? 'Registre ou abra um chamado'
+                : 'Registre um atendimento'}
+          </h2>
           <p>
             {employee
               ? 'Descreva o problema para abrir um chamado.'
-              : 'Para atendimentos presenciais, por telefone ou mensagem.'}
+              : user.role === 'ADMIN'
+                ? 'Abra uma solicitação ou registre um atendimento rápido.'
+                : 'Para atendimentos presenciais, por telefone ou mensagem.'}
           </p>
           {user.role === 'ADMIN' ? (
             <div className="ticket-entry-actions">

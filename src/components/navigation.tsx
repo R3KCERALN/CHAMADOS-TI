@@ -91,7 +91,7 @@ function navigationItems(role: Role): Item[] {
       href: '/chamados',
       label: isRequesterRole(role) ? 'Meus chamados' : 'Chamados',
       icon: ListTodo,
-      inactivePath: role === 'GESTOR' ? '/chamados/novo' : undefined,
+      inactivePath: role === 'GESTOR' || role === 'ADMIN' ? '/chamados/novo' : undefined,
     },
     ...(role === 'GESTOR'
       ? [
@@ -154,7 +154,9 @@ export function MobileNavigation({ role, lowStock = 0 }: { role: Role; lowStock?
             key={item.href}
             className={`${item.quick ? 'quick' : ''}${active ? ' active' : ''}`}
             aria-current={active ? 'page' : undefined}
-            aria-label={item.mobileLabel && !item.quick ? item.label : undefined}
+            aria-label={
+              item.mobileLabel ? (item.quick ? '+ Abrir chamado' : item.label) : undefined
+            }
           >
             <Icon size={item.quick ? 28 : 22} aria-hidden="true" />
             <span>{item.mobileLabel || item.label}</span>

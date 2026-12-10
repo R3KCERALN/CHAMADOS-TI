@@ -182,6 +182,13 @@ test('ADMIN: entradas no início, cabeçalho e menu lateral; abertura comum pres
     /primary/,
   );
   await heading.getByRole('link', { name: 'Abrir chamado', exact: true }).click();
+  await expect(page.locator('.sidebar a[href="/chamados/novo"]')).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  const active = page.locator('.sidebar a[aria-current="page"]');
+  await expect(active).toHaveCount(1);
+  await expect(active).toHaveAttribute('href', '/chamados/novo');
   await createFromForm(page, 'admin');
 });
 
@@ -387,7 +394,7 @@ for (const width of [390, 1440]) {
       const labels =
         role === 'admin'
           ? ['Visão geral', 'Chamados', '+ Rápido', 'Estoque', 'Administração', 'Indicadores']
-          : ['Meus chamados', '+ Abrir', 'Estoque', 'Indicadores'];
+          : ['Meus chamados', '+ Abrir chamado', 'Estoque', 'Indicadores'];
       for (const name of labels)
         await expect(
           mobile.getByRole('link', { name, exact: true, includeHidden: true }),
@@ -421,6 +428,18 @@ for (const width of [390, 1440]) {
         }
         if (role === 'admin') {
           const entry = page.locator(screen === 'inicio' ? '.hero' : '.page-heading');
+          if (screen === 'inicio') {
+            await expect(entry.getByRole('heading', { level: 2 })).toHaveText(
+              'Registre ou abra um chamado',
+            );
+            await expect(entry.locator('p')).toHaveText(
+              'Abra uma solicitação ou registre um atendimento rápido.',
+            );
+          } else {
+            await expect(
+              entry.getByRole('link', { name: 'Abrir chamado', exact: true }),
+            ).toHaveClass(/secondary/);
+          }
           await expect(
             entry.getByRole('link', { name: 'Abrir chamado', exact: true }),
           ).toBeVisible();
