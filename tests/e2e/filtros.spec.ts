@@ -184,6 +184,32 @@ test('busca espera 500ms após a última entrada; Enter aplica imediatamente', a
   await expect(page.locator('.ticket-row')).toHaveCount(12);
 });
 
+test('IME: não aplica durante composição, inclusive Enter, e aplica o texto final após 500ms', async ({
+  page,
+}) => {
+  await login(page);
+  const search = page.getByLabel('Buscar chamado', { exact: true });
+  await search.fill('har');
+  await search.dispatchEvent('compositionstart');
+  // Wait beyond the real debounce and server navigation, while composition is held open.
+  await page.waitForTimeout(1000);
+  expect(params(page).has('q')).toBe(false);
+  await search.fill('hardware');
+  await search.dispatchEvent('input', { isComposing: true, inputType: 'insertCompositionText' });
+  await search.press('Enter');
+  await page.waitForTimeout(1000);
+  expect(params(page).has('q')).toBe(false);
+  await page.clock.install({ time: new Date('2030-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2030-01-01T00:00:01Z'));
+  await search.dispatchEvent('compositionend', { data: 'hardware' });
+  await page.clock.runFor(499);
+  expect(params(page).has('q')).toBe(false);
+  await page.clock.runFor(1);
+  await expect.poll(() => params(page).get('q')).toBe('hardware');
+  await settled(page);
+  await expect(page.locator('.ticket-row')).toHaveCount(12);
+});
+
 test('Review Focus 1: duas escolhas rápidas conservam ambos os filtros e serializam navegações', async ({
   page,
 }) => {
@@ -842,6 +868,78 @@ test.describe('gestão em gaveta', () => {
       await page.goto('/gestor?periodo=personalizado&inicio=2026-10-31&fim=2026-10-01');
       await expect(page).toHaveURL(/\/gestor\?aviso=filtro-invalido$/);
     });
+
+  test('arrastar de um campo para o fundo conserva gaveta; clique real no fundo fecha', async ({
+    page,
+  }) => {
+    await enter(page);
+    await button(page).click();
+    const field = dialog(page).getByLabel('Data inicial');
+    const box = (await field.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(5, 5, { steps: 10 });
+    await page.mouse.up();
+    // Chrome can retarget the drag's click to the dialog with backdrop coordinates.
+    await dialog(page).dispatchEvent('click', { clientX: 5, clientY: 5 });
+    await expect(dialog(page)).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(dialog(page)).not.toBeVisible();
+    await expect(button(page)).toBeFocused();
+  });
+
+  test('I-1: limita intervalo e espera a digitação do ano antes de aplicar uma única vez', async ({
+    page,
+  }) => {
+    await enter(page);
+    await button(page).click();
+    await ready(page);
+    const original = page.url();
+    const requests: string[] = [];
+    const visited: string[] = [];
+    page.on('request', (request) => {
+      if (
+        request.headers()['rsc'] === '1' &&
+        !request.headers()['next-router-prefetch'] &&
+        new URL(request.url()).pathname === '/gestor'
+      )
+        requests.push(request.url());
+    });
+    page.on('framenavigated', (frame) => {
+      if (frame === page.mainFrame()) visited.push(frame.url());
+    });
+    await page.clock.install({ time: new Date('2030-01-01T00:00:00Z') });
+    await page.clock.pauseAt(new Date('2030-01-01T00:00:01Z'));
+    const start = dialog(page).getByLabel('Data inicial');
+    await start.fill('2020-10-01');
+    await page.clock.runFor(500);
+    await expect(dialog(page).getByRole('alert')).toHaveText(
+      'Informe um intervalo de até cinco anos.',
+    );
+    expect(page.url()).toBe(original);
+    expect(requests).toEqual([]);
+    for (const value of ['0002-10-01', '0020-10-01', '0202-10-01', '2026-10-02']) {
+      await start.fill(value);
+      await page.clock.runFor(100);
+      expect(page.url()).toBe(original);
+      expect(requests).toEqual([]);
+    }
+    await page.clock.runFor(399);
+    expect(requests).toEqual([]);
+    await page.clock.runFor(1);
+    await expect.poll(() => params(page).get('inicio')).toBe('2026-10-02');
+    await ready(page);
+    expect(params(page).get('company')).toBe(company);
+    expect(params(page).get('fim')).toBe('2026-10-31');
+    expect(requests).toHaveLength(1);
+    for (const url of [...requests, ...visited]) {
+      const applied = new URL(url).searchParams;
+      expect(applied.has('aviso')).toBe(false);
+      expect(applied.get('inicio')).toBe('2026-10-02');
+    }
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page).getByRole('alert')).toHaveCount(0);
+  });
 
   test('gestão: escolher Personalizado durante uma aplicação não reaproveita datas anteriores', async ({
     page,

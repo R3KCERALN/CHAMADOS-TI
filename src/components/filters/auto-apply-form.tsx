@@ -72,6 +72,7 @@ export function AutoApplyForm({
   const previousSearch = useRef(search);
   const inFlight = useRef<string | null>(null);
   const latest = useRef<string | null>(null);
+  const composing = useRef(false);
 
   const drain = useCallback(() => {
     if (inFlight.current !== null || latest.current === null) return;
@@ -107,7 +108,7 @@ export function AutoApplyForm({
 
   const apply = () => {
     clearTimeout(timer.current);
-    if (!formRef.current) return;
+    if (!formRef.current || composing.current) return;
     const data = new FormData(formRef.current);
     const message = validate?.(data) ?? null;
     setError(message);
@@ -122,6 +123,10 @@ export function AutoApplyForm({
       ]),
     );
     drain();
+  };
+  const scheduleApply = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(apply, debounceMs);
   };
 
   return (
@@ -139,19 +144,40 @@ export function AutoApplyForm({
           }}
           onChange={(event) => {
             const target = event.target;
-            if (
-              target instanceof HTMLSelectElement ||
-              (target instanceof HTMLInputElement && target.type === 'date')
-            ) {
+            if (target instanceof HTMLSelectElement) {
               // LocationFilter first commits both the company and its cleared unit.
               queueMicrotask(apply);
+            } else if (target instanceof HTMLInputElement && target.type === 'date') {
+              scheduleApply();
             }
           }}
           onInput={(event) => {
             if (event.target instanceof HTMLInputElement && event.target.type === 'search') {
               clearTimeout(timer.current);
-              timer.current = setTimeout(apply, debounceMs);
+              if (!composing.current && !(event.nativeEvent as InputEvent).isComposing)
+                scheduleApply();
             }
+          }}
+          onCompositionStart={(event) => {
+            if (event.target instanceof HTMLInputElement && event.target.type === 'search') {
+              composing.current = true;
+              clearTimeout(timer.current);
+            }
+          }}
+          onCompositionEnd={(event) => {
+            if (event.target instanceof HTMLInputElement && event.target.type === 'search') {
+              composing.current = false;
+              scheduleApply();
+            }
+          }}
+          onKeyDown={(event) => {
+            if (
+              event.target instanceof HTMLInputElement &&
+              event.target.type === 'search' &&
+              event.key === 'Enter' &&
+              (composing.current || event.nativeEvent.isComposing)
+            )
+              event.preventDefault();
           }}
         >
           {children}

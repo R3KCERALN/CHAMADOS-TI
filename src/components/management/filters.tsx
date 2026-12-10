@@ -143,9 +143,14 @@ export function ManagementFilters({
         validationInChildren
         validate={(data) => {
           if (data.get('periodo') !== 'personalizado') return null;
-          return isValidDateRange(String(data.get('inicio') || ''), String(data.get('fim') || ''))
+          const from = String(data.get('inicio') || '');
+          const to = String(data.get('fim') || '');
+          if (!isValidDateRange(from, to))
+            return 'Informe as duas datas válidas, com a data inicial anterior ou igual à final.';
+          if (Number(from.slice(0, 4)) < 1900) return 'Informe datas a partir de 1900.';
+          return isValidDateRange(from, to, { maxSpanDays: 366 * 5, minYear: 1900 })
             ? null
-            : 'Informe as duas datas válidas, com a data inicial anterior ou igual à final.';
+            : 'Informe um intervalo de até cinco anos.';
         }}
       >
         {Array.from(search)

@@ -169,3 +169,39 @@ for (const { name, from, to, valid } of dateCases) {
     assert.equal(isValidDateRange(from, to), valid);
   });
 }
+
+const managementDateLimits = { maxSpanDays: 366 * 5, minYear: 1900 };
+const dayMs = 86400000;
+const boundaryStart = '2020-01-01';
+const boundaryEnd = new Date(
+  Date.parse(boundaryStart) + managementDateLimits.maxSpanDays * dayMs - dayMs,
+)
+  .toISOString()
+  .slice(0, 10);
+
+for (const { name, from, to, valid } of [
+  { name: 'inclusive server boundary', from: boundaryStart, to: boundaryEnd, valid: true },
+  {
+    name: 'one day beyond server boundary',
+    from: boundaryStart,
+    to: new Date(Date.parse(boundaryEnd) + dayMs).toISOString().slice(0, 10),
+    valid: false,
+  },
+  { name: 'six years', from: '2020-01-01', to: '2026-01-01', valid: false },
+  { name: 'intermediate year 0002', from: '0002-12-01', to: '0002-12-31', valid: false },
+  { name: 'year below minimum', from: '1899-12-31', to: '1900-01-01', valid: false },
+  { name: 'minimum year', from: '1900-01-01', to: '1900-01-31', valid: true },
+  { name: 'valid pair', from: '2026-12-01', to: '2026-12-09', valid: true },
+  { name: 'inverted pair', from: '2026-12-09', to: '2026-12-01', valid: false },
+  { name: 'missing start', from: '', to: '2026-12-09', valid: false },
+  { name: 'missing end', from: '2026-12-01', to: '', valid: false },
+]) {
+  test(`isValidDateRange with management limits handles ${name}`, () => {
+    assert.equal(isValidDateRange(from, to, managementDateLimits), valid);
+  });
+}
+
+test('isValidDateRange remains unrestricted without options', () => {
+  assert.equal(isValidDateRange('0002-12-01', '0002-12-31'), true);
+  assert.equal(isValidDateRange('2020-01-01', '2026-01-01'), true);
+});

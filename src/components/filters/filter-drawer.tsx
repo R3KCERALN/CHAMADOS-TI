@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { SlidersHorizontal, X } from 'lucide-react';
 
@@ -22,6 +22,7 @@ export function FilterDrawer({
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const backdropMouseDown = useRef(false);
   const [open, setOpen] = useState(false);
   const count =
     resultCount !== undefined && resultLabel
@@ -36,6 +37,16 @@ export function FilterDrawer({
     };
   }, [open]);
   const close = () => dialogRef.current?.close();
+  const isBackdrop = (event: MouseEvent<HTMLDialogElement>) => {
+    if (event.target !== event.currentTarget) return false;
+    const box = event.currentTarget.getBoundingClientRect();
+    return (
+      event.clientX < box.left ||
+      event.clientX > box.right ||
+      event.clientY < box.top ||
+      event.clientY > box.bottom
+    );
+  };
   return (
     <>
       <button
@@ -59,19 +70,17 @@ export function FilterDrawer({
         className="filter-drawer"
         aria-labelledby={titleId}
         onClose={() => {
+          backdropMouseDown.current = false;
           setOpen(false);
           buttonRef.current?.focus();
         }}
+        onMouseDown={(event) => {
+          backdropMouseDown.current = isBackdrop(event);
+        }}
         onClick={(event) => {
-          if (event.target !== event.currentTarget) return;
-          const box = event.currentTarget.getBoundingClientRect();
-          if (
-            event.clientX < box.left ||
-            event.clientX > box.right ||
-            event.clientY < box.top ||
-            event.clientY > box.bottom
-          )
-            close();
+          const startedOnBackdrop = backdropMouseDown.current;
+          backdropMouseDown.current = false;
+          if (startedOnBackdrop && isBackdrop(event)) close();
         }}
       >
         <div className="filter-drawer-layout">

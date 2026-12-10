@@ -61,7 +61,7 @@ Migrations são aplicadas com `npm run db:migrate`. Para evoluir o schema em des
 
 ## Uso e permissões
 
-Os filtros da fila e do panorama da gestão abrem na gaveta “Filtros” e são aplicados conforme você escolhe. O período “Personalizado” só é aplicado com as duas datas válidas, com a data inicial anterior ou igual à final.
+Os filtros da fila e das telas de gestão abrem na gaveta “Filtros” e são aplicados conforme você escolhe. O período “Personalizado” só é aplicado com as duas datas válidas, com a data inicial anterior ou igual à final.
 
 | Perfil      | Acesso                                                                                                                                                                                                                                                                                                                                                              |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
