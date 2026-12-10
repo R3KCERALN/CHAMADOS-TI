@@ -150,11 +150,25 @@ export default async function HomePage() {
               ? 'Descreva o problema para abrir um chamado.'
               : 'Para atendimentos presenciais, por telefone ou mensagem.'}
           </p>
-          <Link href={employee ? '/chamados/novo' : '/atendimento-rapido'} className="button white">
-            <Plus size={20} />
-            {employee ? 'Abrir chamado' : 'Atendimento rápido'}
-            <ArrowUpRight size={18} />
-          </Link>
+          {user.role === 'ADMIN' ? (
+            <div className="ticket-entry-actions">
+              <Link href="/atendimento-rapido" className="button white">
+                <Plus size={20} /> Atendimento rápido <ArrowUpRight size={18} />
+              </Link>
+              <Link href="/chamados/novo" className="button white">
+                <Plus size={20} /> Abrir chamado <ArrowUpRight size={18} />
+              </Link>
+            </div>
+          ) : (
+            <Link
+              href={employee ? '/chamados/novo' : '/atendimento-rapido'}
+              className="button white"
+            >
+              <Plus size={20} />
+              {employee ? 'Abrir chamado' : 'Atendimento rápido'}
+              <ArrowUpRight size={18} />
+            </Link>
+          )}
         </div>
       </section>
       {counts && (

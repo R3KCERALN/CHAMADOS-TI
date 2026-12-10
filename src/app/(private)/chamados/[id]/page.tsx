@@ -3,7 +3,7 @@ import { TicketMaterials } from '@/components/stock/ticket-materials';
 import { LiveUpdates } from '@/components/live-updates';
 import { operationalRevision } from '@/lib/live-updates';
 import Link from 'next/link';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { getTicket } from '@/lib/services';
@@ -48,7 +48,6 @@ export default async function TicketPage({
   }>;
 }) {
   const user = await requireUser();
-  if (user.role === 'GESTOR') redirect('/gestor');
   const revision = await operationalRevision(user.id);
   const { id } = await params;
   const search = await searchParams;

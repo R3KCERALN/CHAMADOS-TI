@@ -61,6 +61,8 @@ Migrations são aplicadas com `npm run db:migrate`. Para evoluir o schema em des
 
 ## Uso e permissões
 
+Administrador e Gestor abrem chamado comum; o Gestor acompanha só os que abriu; o Técnico usa o atendimento rápido.
+
 Os filtros da fila e das telas de gestão abrem na gaveta “Filtros” e são aplicados conforme você escolhe. O período “Personalizado” só é aplicado com as duas datas válidas, com a data inicial anterior ou igual à final.
 
 | Perfil      | Acesso                                                                                                                                                                                                                                                                                                                                                              |

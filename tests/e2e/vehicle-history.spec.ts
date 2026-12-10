@@ -59,7 +59,8 @@ test('histórico do veículo: GESTOR vê o número como texto, ADMIN tem link; T
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('cell', { name: ticketNumber(number), exact: true })).toBeVisible();
   const html = await page.content();
-  expect(html).not.toContain('href="/chamados/');
+  // O menu tem Abrir chamado; nenhum link para o detalhe de um chamado pode aparecer.
+  await expect(page.locator('a[href^="/chamados/"]:not([href="/chamados/novo"])')).toHaveCount(0);
   expect(html).not.toContain('Solicitante reservado');
   expect(html).not.toContain('Descrição reservada');
   // A lista também abre para o GESTOR e leva ao histórico.

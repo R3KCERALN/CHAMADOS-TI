@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { locationOptions } from '@/lib/organization-service';
@@ -10,7 +9,6 @@ import { LocationFields } from '@/components/location-fields';
 import { TicketForm } from '@/components/ticket-form';
 export default async function NewTicketPage() {
   const user = await requireUser();
-  if (user.role === 'GESTOR') redirect('/gestor');
   const [companies, teams, vehicles] = await Promise.all([
     locationOptions(user.id),
     teamOptions(db, user.organizationId),

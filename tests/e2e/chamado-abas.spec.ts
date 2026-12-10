@@ -248,7 +248,7 @@ test('confirmação acima das abas e urgência resolvida sem tingimento', async 
   }
 });
 
-test('ADMIN tem três abas; Frota sem veículo mantém aviso e formulário abertos em Detalhes; GESTOR é redirecionado', async ({
+test('ADMIN tem três abas; Frota sem veículo mantém aviso e formulário abertos em Detalhes; GESTOR não encontra chamado alheio', async ({
   page,
 }) => {
   await login(page, f.admin);
@@ -264,7 +264,9 @@ test('ADMIN tem três abas; Frota sem veículo mantém aviso e formulário abert
   await page.getByRole('button', { name: 'Sair', exact: true }).click();
   await login(page, f.manager);
   await page.goto(url('?aba=detalhes'));
-  await expect(page).toHaveURL(/\/gestor$/);
+  await expect(page.getByRole('heading', { name: 'Não encontramos este registro.' })).toBeVisible();
+  await expect(nav(page)).toHaveCount(0);
+  await expect(page.locator('.description')).toHaveCount(0);
 });
 
 test('técnico de outra equipe continua recebendo tela não encontrada em qualquer aba', async ({

@@ -5,6 +5,7 @@ import { useStockCount } from './stock/count-provider';
 import { usePathname } from 'next/navigation';
 import { ChartNoAxesCombined, LayoutGrid, ListTodo, Plus, Settings2, Boxes } from 'lucide-react';
 import type { Role } from '@/generated/prisma/client';
+import { isRequesterRole } from '@/lib/requester';
 import { organizationLabels as labels } from '@/lib/organization-labels';
 
 type Item = {
@@ -14,10 +15,12 @@ type Item = {
   exact?: boolean;
   quick?: boolean;
   activePrefix?: string;
+  inactivePath?: string;
   mobileLabel?: string;
 };
 
 function current(pathname: string, item: Item) {
+  if (pathname === item.inactivePath) return false;
   if (item.exact) return pathname === item.href;
   return pathname.startsWith(item.activePrefix || item.href);
 }
@@ -37,7 +40,13 @@ export function AppNavigation({ role, lowStock = 0 }: { role: Role; lowStock?: n
             <Link
               href={item.href}
               key={item.href}
-              className={active ? 'active' : undefined}
+              className={
+                item.quick
+                  ? `quick-sidebar${active ? ' active' : ''}`
+                  : active
+                    ? 'active'
+                    : undefined
+              }
               aria-current={active ? 'page' : undefined}
             >
               <Icon size={20} aria-hidden="true" />
@@ -60,6 +69,15 @@ export function AppNavigation({ role, lowStock = 0 }: { role: Role; lowStock?: n
           <Plus size={20} aria-hidden="true" /> <span>Atendimento rápido</span>
         </Link>
       )}
+      {role === 'ADMIN' && (
+        <Link
+          href="/chamados/novo"
+          className={`quick-sidebar${pathname === '/chamados/novo' ? ' active' : ''}`}
+          aria-current={pathname === '/chamados/novo' ? 'page' : undefined}
+        >
+          <Plus size={20} aria-hidden="true" /> <span>Abrir chamado</span>
+        </Link>
+      )}
     </>
   );
 }
@@ -69,12 +87,21 @@ function navigationItems(role: Role): Item[] {
     ...(role === 'GESTOR'
       ? []
       : [{ href: '/', label: 'Visão geral', icon: LayoutGrid, exact: true }]),
-    ...(role !== 'GESTOR'
+    {
+      href: '/chamados',
+      label: isRequesterRole(role) ? 'Meus chamados' : 'Chamados',
+      icon: ListTodo,
+      inactivePath: role === 'GESTOR' ? '/chamados/novo' : undefined,
+    },
+    ...(role === 'GESTOR'
       ? [
           {
-            href: '/chamados',
-            label: role === 'FUNCIONARIO' ? 'Meus chamados' : 'Chamados',
-            icon: ListTodo,
+            href: '/chamados/novo',
+            label: 'Abrir chamado',
+            mobileLabel: '+ Abrir',
+            icon: Plus,
+            quick: true,
+            exact: true,
           },
         ]
       : []),
@@ -127,7 +154,7 @@ export function MobileNavigation({ role, lowStock = 0 }: { role: Role; lowStock?
             key={item.href}
             className={`${item.quick ? 'quick' : ''}${active ? ' active' : ''}`}
             aria-current={active ? 'page' : undefined}
-            aria-label={item.mobileLabel ? item.label : undefined}
+            aria-label={item.mobileLabel && !item.quick ? item.label : undefined}
           >
             <Icon size={item.quick ? 28 : 22} aria-hidden="true" />
             <span>{item.mobileLabel || item.label}</span>

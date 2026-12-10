@@ -1077,9 +1077,10 @@ test.describe('gestão em gaveta', () => {
     await expect(dialog(page).locator(`option[value="${foreignTeam}"]`)).toHaveCount(0);
     await expect(dialog(page).locator(`option[value="${foreignTechnician}"]`)).toHaveCount(0);
     await page.goto('/chamados');
-    await expect(page).toHaveURL(/\/gestor$/);
-    await expect(
-      page.getByRole('heading', { name: 'Panorama do suporte', exact: true }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/chamados$/);
+    await expect(page.getByRole('heading', { name: 'Meus chamados', exact: true })).toBeVisible();
+    await expect(page.locator('.queue-filter-bar, nav[aria-label="Filtrar chamados"]')).toHaveCount(
+      0,
+    );
   });
 });

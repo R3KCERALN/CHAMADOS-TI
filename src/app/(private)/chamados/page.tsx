@@ -4,12 +4,12 @@ import { operationalRevision } from '@/lib/live-updates';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
+import { isRequesterRole } from '@/lib/requester';
 import { listTickets } from '@/lib/services';
 import { resetInvalidFilters } from '@/lib/invalid-filters';
 import { InvalidFilterNotice } from '@/components/invalid-filter-notice';
 import { TicketList } from '@/components/tickets';
 import { Pagination } from '@/components/pagination';
-import { redirect } from 'next/navigation';
 import { db } from '@/lib/db';
 import { locationOptions } from '@/lib/organization-service';
 import { LocationFilter } from '@/components/location-fields';
@@ -27,11 +27,10 @@ export default async function TicketsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const user = await requireUser();
-  if (user.role === 'GESTOR') redirect('/gestor');
   const revision = await operationalRevision(user.id);
   // `movida` is a one-shot notice: keep it out of the tab and pagination links.
   const { movida, ...params } = await searchParams,
-    employee = user.role === 'FUNCIONARIO';
+    employee = isRequesterRole(user.role);
   const serverQuery = new URLSearchParams(
     Object.entries({ ...params, movida }).flatMap(([key, value]) =>
       (typeof value === 'string' ? [value] : (value ?? [])).map((item) => [key, item]),
@@ -154,10 +153,24 @@ export default async function TicketsPage({
               : 'Uma fila organizada, um próximo passo claro.'}
           </p>
         </div>
-        <Link href={employee ? '/chamados/novo' : '/atendimento-rapido'} className="button primary">
-          <Plus size={18} />
-          {employee ? 'Abrir chamado' : 'Atendimento rápido'}
-        </Link>
+        {user.role === 'ADMIN' ? (
+          <div className="ticket-entry-actions">
+            <Link href="/atendimento-rapido" className="button primary">
+              <Plus size={18} /> Atendimento rápido
+            </Link>
+            <Link href="/chamados/novo" className="button">
+              <Plus size={18} /> Abrir chamado
+            </Link>
+          </div>
+        ) : (
+          <Link
+            href={employee ? '/chamados/novo' : '/atendimento-rapido'}
+            className="button primary"
+          >
+            <Plus size={18} />
+            {employee ? 'Abrir chamado' : 'Atendimento rápido'}
+          </Link>
+        )}
       </div>
       <InvalidFilterNotice aviso={params.aviso} />
       {movida === '1' && (

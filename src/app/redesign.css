@@ -32,6 +32,23 @@
   --text-button: 15px;
   --button-height: 48px;
   --button-large-height: 52px;
+  --entry-action-gap: 12px;
+}
+
+/* ADMIN keeps both entry points together, wrapping within the mobile viewport. */
+.ticket-entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--entry-action-gap);
+}
+
+@media (max-width: 767px) {
+  .page-heading > .ticket-entry-actions {
+    width: 100%;
+  }
+  .ticket-entry-actions > .button {
+    flex: 1 1 auto;
+  }
 }
 
 /* .button is at least 48px / 15px everywhere, including search, hero and push controls. */
@@ -237,6 +254,13 @@ td small,
 
 .quick-sidebar:hover {
   text-decoration: underline;
+}
+
+.sidebar nav a.quick-sidebar,
+.sidebar nav a.quick-sidebar:hover {
+  color: var(--green-dark);
+  background: var(--white);
+  margin-top: 0;
 }
 
 .sidebar a:focus-visible {
