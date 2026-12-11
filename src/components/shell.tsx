@@ -7,6 +7,8 @@ import { roleLabels } from '@/lib/labels';
 import type { Role } from '@/generated/prisma/client';
 import { Submit } from './form';
 import { AppNavigation, MobileNavigation } from './navigation';
+import { ReleaseNotesDialog } from './release-notes-dialog';
+import type { ReleaseCard } from '@/lib/release-notes';
 export function Brand() {
   return (
     <span className="brand">
@@ -23,10 +25,12 @@ export function Shell({
   user,
   children,
   lowStock = 0,
+  releaseNotes,
 }: {
   user: { id: string; name: string; role: Role };
   children: React.ReactNode;
   lowStock?: number;
+  releaseNotes?: { id: string; title: string; cards: ReleaseCard[] } | null;
 }) {
   return (
     <StockCountProvider initialCount={lowStock} enabled={user.role !== 'FUNCIONARIO'}>
@@ -70,6 +74,7 @@ export function Shell({
             {children}
           </main>
         </div>
+        {releaseNotes ? <ReleaseNotesDialog release={releaseNotes} /> : null}
       </div>
     </StockCountProvider>
   );

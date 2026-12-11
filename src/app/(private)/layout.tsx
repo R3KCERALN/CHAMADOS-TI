@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { lowStockCount } from '@/lib/stock-service';
+import { releaseNotesFor } from '@/lib/release-notes';
 import { Shell } from '@/components/shell';
 export const dynamic = 'force-dynamic';
 export default async function PrivateLayout({ children }: { children: React.ReactNode }) {
@@ -12,8 +13,9 @@ export default async function PrivateLayout({ children }: { children: React.Reac
     if (path === '/estoque' || path.startsWith('/estoque/')) notFound();
   }
   const lowStock = user.role === 'FUNCIONARIO' ? 0 : await lowStockCount(user.id);
+  const releaseNotes = releaseNotesFor(user, process.env);
   return (
-    <Shell user={user} lowStock={lowStock}>
+    <Shell user={user} lowStock={lowStock} releaseNotes={releaseNotes}>
       {children}
     </Shell>
   );

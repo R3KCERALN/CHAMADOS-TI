@@ -211,6 +211,8 @@ Os testes criam um **banco temporário exclusivo** no mesmo PostgreSQL, aplicam 
 
 `npm run test:e2e`: inicia build de produção na porta 3100, executa o cenário real pelo navegador (desktop e viewport mobile), valida área administrativa, GESTOR, timeline, manifest, ícones, cabeçalhos e rejeição de POST de outra origem. O cenário cobre as equipes: cadastro de técnico com equipe, abertura com escolha de equipe, fila isolada por equipe, apoio entre equipes e download do PDF gerencial. Também executa axe para regras WCAG A/AA nas telas de login, administração (inclusive o cadastro com equipe), funcionário (inclusive a abertura com escolha de equipe), detalhe resolvido e atendimento rápido, panorama, equipe e detalhes gerenciais. Valida classificação técnica, filtros e CSV no navegador. Usa Chrome local quando encontrado. Caso contrário, instale apenas o navegador de teste com `npx playwright install chromium`. Screenshots e traces de falhas ficam em `test-results/`.
 
+O E2E executa o app na porta 3100 com `RELEASE_NOTES_DISABLED=true` (ignorado quando `APP_ENV=production`) e uma segunda instância na porta 3101 para `tests/e2e/novidades.spec.ts`.
+
 Validação da entrega: **129 testes de integração e 6 testes E2E**, lint sem avisos, TypeScript sem erros, build de produção aprovado e auditoria npm sem vulnerabilidades conhecidas. As verificações automáticas de acessibilidade não substituem uma avaliação manual completa com tecnologias assistivas.
 
 `npm audit` verifica dependências. Overrides de deepmerge-ts 8.0.2 e mysql2 3.24.4 corrigem avisos transitivos do Prisma CLI, validados com generate/migrations/testes/build.
