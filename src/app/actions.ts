@@ -10,7 +10,7 @@ import { loginAddress } from '@/lib/hosting';
 import { limitLoginAddress } from '@/lib/login-ip-throttle';
 import { ticketReturnTo } from '@/lib/return-to';
 import { requireActionUser, SESSION_COOKIE } from '@/lib/auth';
-import { login, logout, changePassword } from '@/lib/auth-service';
+import { login, logout, changePassword, acknowledgeReleaseNotes } from '@/lib/auth-service';
 import * as service from '@/lib/services';
 import { saveCompany, saveUnit } from '@/lib/organization-service';
 import { saveVehicle } from '@/lib/vehicle-service';
@@ -92,6 +92,12 @@ export async function logoutAction() {
     secure: process.env.COOKIE_SECURE !== 'false',
   });
   redirect('/login');
+}
+export async function releaseNotesAckAction(): Promise<void> {
+  await sameOrigin();
+  const user = await requireActionUser();
+  await acknowledgeReleaseNotes(user.id);
+  revalidatePath('/', 'layout');
 }
 export async function passwordAction(_: FormState, form: FormData): Promise<FormState> {
   try {
