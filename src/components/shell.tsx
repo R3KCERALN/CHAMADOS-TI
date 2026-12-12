@@ -30,7 +30,7 @@ export function Shell({
   user: { id: string; name: string; role: Role };
   children: React.ReactNode;
   lowStock?: number;
-  releaseNotes?: { id: string; title: string; cards: ReleaseCard[] } | null;
+  releaseNotes?: { id: string; title: string; cards: Omit<ReleaseCard, 'roles'>[] } | null;
 }) {
   return (
     <StockCountProvider initialCount={lowStock} enabled={user.role !== 'FUNCIONARIO'}>

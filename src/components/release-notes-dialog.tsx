@@ -30,10 +30,11 @@ const icons: Record<ReleaseIcon, LucideIcon> = {
 export function ReleaseNotesDialog({
   release,
 }: {
-  release: { id: string; title: string; cards: ReleaseCard[] };
+  release: { id: string; title: string; cards: Omit<ReleaseCard, 'roles'>[] };
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const checkboxRef = useRef<HTMLInputElement>(null);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState('');
   const [pending, startTransition] = useTransition();
@@ -44,9 +45,13 @@ export function ReleaseNotesDialog({
     } catch {
       // Storage may be unavailable; unread notes still open.
     }
-    dialogRef.current?.showModal();
+    if (!dialogRef.current?.open) dialogRef.current?.showModal();
     titleRef.current?.focus();
   }, [release.id]);
+
+  useEffect(() => {
+    if (error && !pending) checkboxRef.current?.focus();
+  }, [error, pending]);
 
   const rememberDismissal = () => {
     try {
@@ -102,7 +107,7 @@ export function ReleaseNotesDialog({
       <div
         className="release-notes-body"
         role="region"
-        aria-labelledby="novidades-titulo"
+        aria-label="Lista de novidades"
         tabIndex={0}
       >
         <ul className="release-notes-cards">
@@ -127,7 +132,7 @@ export function ReleaseNotesDialog({
         action={releaseNotesAckAction}
         onSubmit={(event) => {
           event.preventDefault();
-          if (pending) return;
+          if (pending || !checkboxRef.current?.checked) return;
           setError('');
           startTransition(async () => {
             try {
@@ -142,9 +147,11 @@ export function ReleaseNotesDialog({
       >
         <label className="release-notes-ack">
           <input
+            ref={checkboxRef}
             type="checkbox"
             checked={checked}
             disabled={pending}
+            aria-describedby={error ? 'novidades-erro' : undefined}
             onChange={(event) => {
               setChecked(event.currentTarget.checked);
               if (event.currentTarget.checked) event.currentTarget.form?.requestSubmit();
@@ -152,7 +159,11 @@ export function ReleaseNotesDialog({
           />
           <span>Já li as novidades</span>
         </label>
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <p id="novidades-erro" role="alert">
+            {error}
+          </p>
+        )}
       </form>
     </dialog>
   );

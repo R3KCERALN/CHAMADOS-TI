@@ -14,8 +14,13 @@ export default async function PrivateLayout({ children }: { children: React.Reac
   }
   const lowStock = user.role === 'FUNCIONARIO' ? 0 : await lowStockCount(user.id);
   const releaseNotes = releaseNotesFor(user, process.env);
+  const release = releaseNotes && {
+    id: releaseNotes.id,
+    title: releaseNotes.title,
+    cards: releaseNotes.cards.map(({ icon, title, text }) => ({ icon, title, text })),
+  };
   return (
-    <Shell user={user} lowStock={lowStock} releaseNotes={releaseNotes}>
+    <Shell user={user} lowStock={lowStock} releaseNotes={release}>
       {children}
     </Shell>
   );

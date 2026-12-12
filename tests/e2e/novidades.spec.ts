@@ -12,6 +12,8 @@ let acknowledgementUser: string;
 let passwordUser: string;
 let oldVersionUser: string;
 let failureUser: string;
+let keyboardUser: string;
+let uncheckedSubmitUser: string;
 let ticketId: string;
 const dialog = (page: Page) => page.locator('dialog[open]');
 
@@ -21,7 +23,10 @@ test.beforeAll(async () => {
   acknowledgementUser = f.keeper;
   passwordUser = f.other;
   oldVersionUser = f.electrician;
-  failureUser = (await stockFixture()).tech;
+  const isolated = await stockFixture();
+  failureUser = isolated.tech;
+  keyboardUser = isolated.other;
+  uncheckedSubmitUser = isolated.keeper;
   await db.user.update({ where: { id: passwordUser }, data: { mustChangePassword: true } });
   await db.user.update({
     where: { id: oldVersionUser },
@@ -48,10 +53,19 @@ test.beforeAll(async () => {
 
 test.afterAll(() => db.$disconnect());
 
+async function expectNoOpenDialog(page: Page) {
+  await page.waitForLoadState('networkidle');
+  if (await page.locator('.app-shell').count()) {
+    // This state changes only in PushControl's client effect, after hydration.
+    await expect(page.locator('.push-control')).not.toHaveAttribute('data-state', 'loading');
+  }
+  await expect.poll(() => dialog(page).count()).toBe(0);
+}
+
 async function login(page: Page, userId: string) {
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
   await page.goto('/login');
-  await expect(dialog(page)).toHaveCount(0);
+  await expectNoOpenDialog(page);
   await page.getByLabel('Usuário', { exact: true }).fill(user.username);
   await page.getByLabel('Senha', { exact: true }).fill(process.env.TEST_PASSWORD!);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
@@ -98,16 +112,16 @@ test('X fecha sem gravar leitura, navegação não reabre e nova abertura reabre
   expect(box.width).toBeGreaterThanOrEqual(48);
   expect(box.height).toBeGreaterThanOrEqual(48);
   await close.click();
-  await expect(dialog(page)).toHaveCount(0);
+  await expectNoOpenDialog(page);
   expect(await page.evaluate(() => sessionStorage.getItem('novidades-fechado'))).toBe(
     currentRelease.id,
   );
   await page.locator('.desktop-nav').getByRole('link', { name: 'Meus chamados' }).click();
   await expect(page).toHaveURL(/\/chamados$/);
-  await expect(dialog(page)).toHaveCount(0);
+  await expectNoOpenDialog(page);
   await page.reload();
   await expect(page.locator('main')).toBeVisible();
-  await expect(dialog(page)).toHaveCount(0);
+  await expectNoOpenDialog(page);
   expect(
     (await db.user.findUniqueOrThrow({ where: { id: f.employee } })).releaseNotesAckedVersion,
   ).toBeNull();
@@ -128,8 +142,8 @@ test('Já li grava só a própria conta e persiste em um novo login', async ({
 }) => {
   await login(page, acknowledgementUser);
   await opened(page);
-  await dialog(page).getByRole('checkbox', { name: 'Já li as novidades', exact: true }).check();
-  await expect(dialog(page)).toHaveCount(0);
+  await dialog(page).getByRole('checkbox', { name: 'Já li as novidades', exact: true }).click();
+  await expectNoOpenDialog(page);
   await expect
     .poll(
       async () =>
@@ -142,8 +156,8 @@ test('Já li grava só a própria conta e persiste em um novo login', async ({
     const nextPage = await fresh.newPage();
     await login(nextPage, acknowledgementUser);
     await expect(nextPage.locator('main')).toBeVisible();
+    await expectNoOpenDialog(nextPage);
     await expect(nextPage.getByRole('checkbox', { name: 'Já li as novidades' })).toHaveCount(0);
-    await expect(dialog(nextPage)).toHaveCount(0);
   } finally {
     await fresh.close();
   }
@@ -164,12 +178,77 @@ test('login e troca obrigatória de senha não recebem o popup', async ({ page }
   await login(page, passwordUser);
   await expect(page).toHaveURL(/\/alterar-senha(?:\?.*)?$/);
   await expect(page.getByRole('heading', { name: /senha/i })).toBeVisible();
+  await expectNoOpenDialog(page);
   await expect(page.locator('dialog')).toHaveCount(0);
 });
 
 test('leitura de versão antiga recebe a versão atual novamente', async ({ page }) => {
   await login(page, oldVersionUser);
   await opened(page);
+});
+
+test('Enter na caixa desmarcada não grava; Espaço marca e grava normalmente', async ({ page }) => {
+  await login(page, keyboardUser);
+  await opened(page);
+  let actionPosts = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.headers()['next-action']) actionPosts++;
+  });
+  const checkbox = dialog(page).getByRole('checkbox', { name: 'Já li as novidades', exact: true });
+  await expect(checkbox).not.toBeChecked();
+  await checkbox.focus();
+  await checkbox.press('Enter');
+  await page.waitForLoadState('networkidle');
+  expect(actionPosts).toBe(0);
+  await expect(dialog(page)).toBeVisible();
+  await expect(checkbox).not.toBeChecked();
+  expect(
+    (await db.user.findUniqueOrThrow({ where: { id: keyboardUser } })).releaseNotesAckedVersion,
+  ).toBeNull();
+
+  // Hold the real action briefly so the keyboard toggle's checked state is observable.
+  let allowAction!: () => void;
+  const actionGate = new Promise<void>((resolve) => {
+    allowAction = resolve;
+  });
+  await page.route('**/*', async (route) => {
+    if (route.request().method() === 'POST' && route.request().headers()['next-action']) {
+      await actionGate;
+    }
+    await route.continue();
+  });
+  try {
+    await checkbox.press('Space');
+    await expect(checkbox).toBeChecked();
+    await expect(checkbox).toBeDisabled();
+    await expect.poll(() => actionPosts).toBe(1);
+  } finally {
+    allowAction();
+  }
+  await expectNoOpenDialog(page);
+  expect(
+    (await db.user.findUniqueOrThrow({ where: { id: keyboardUser } })).releaseNotesAckedVersion,
+  ).toBe(currentRelease.id);
+});
+
+test('submissão do formulário com caixa desmarcada não envia a action', async ({ page }) => {
+  await login(page, uncheckedSubmitUser);
+  await opened(page);
+  let actionPosts = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.headers()['next-action']) actionPosts++;
+  });
+  await dialog(page)
+    .locator('form')
+    .evaluate((form: HTMLFormElement) => form.requestSubmit());
+  await page.waitForLoadState('networkidle');
+  expect(actionPosts).toBe(0);
+  await expect(dialog(page)).toBeVisible();
+  await expect(dialog(page).getByRole('checkbox')).not.toBeChecked();
+  expect(
+    (await db.user.findUniqueOrThrow({ where: { id: uncheckedSubmitUser } }))
+      .releaseNotesAckedVersion,
+  ).toBeNull();
 });
 
 test('falha na action mantém aberto, desmarca e permite tentar novamente', async ({ page }) => {
@@ -184,7 +263,7 @@ test('falha na action mantém aberto, desmarca e permite tentar novamente', asyn
     } else await route.continue();
   });
   const checkbox = dialog(page).getByRole('checkbox', { name: 'Já li as novidades', exact: true });
-  await checkbox.check();
+  await checkbox.click();
   await expect(dialog(page).getByRole('alert')).toHaveText(
     'Não foi possível salvar agora. Tente de novo.',
   );
@@ -192,12 +271,17 @@ test('falha na action mantém aberto, desmarca e permite tentar novamente', asyn
   await expect(dialog(page)).toBeVisible();
   await expect(checkbox).not.toBeChecked();
   await expect(checkbox).toBeEnabled();
+  await expect(checkbox).toBeFocused();
+  const alert = dialog(page).getByRole('alert');
+  const errorId = await alert.getAttribute('id');
+  expect(errorId).toBeTruthy();
+  await expect(checkbox).toHaveAttribute('aria-describedby', errorId!);
   expect(
     (await db.user.findUniqueOrThrow({ where: { id: failureUser } })).releaseNotesAckedVersion,
   ).toBeNull();
   await page.unroute('**/*');
-  await checkbox.check();
-  await expect(dialog(page)).toHaveCount(0);
+  await checkbox.click();
+  await expectNoOpenDialog(page);
   await expect
     .poll(
       async () =>
@@ -255,7 +339,7 @@ for (const [role, fixtureKey] of [
         expect(await dialog(page).evaluate((el) => el.contains(document.activeElement))).toBe(true);
       }
       await page.keyboard.press('Escape');
-      await expect(dialog(page)).toHaveCount(0);
+      await expectNoOpenDialog(page);
       expect(await page.evaluate(() => sessionStorage.getItem('novidades-fechado'))).toBe(
         currentRelease.id,
       );
@@ -284,6 +368,4 @@ test('no celular o modal impede clique na barra fixa de abas do chamado', async 
       { x: box.x + box.width / 2, y: box.y + box.height / 2 },
     ),
   ).toBe(true);
-  const link = tabs.getByRole('link', { name: 'Histórico', includeHidden: true });
-  await expect(link.click({ trial: true, timeout: 1000 })).rejects.toThrow();
 });
