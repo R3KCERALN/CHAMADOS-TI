@@ -29,7 +29,7 @@ export function AppNavigation({ role, lowStock = 0 }: { role: Role; lowStock?: n
   const pathname = usePathname();
   const stockCount = useStockCount(lowStock);
   const tech = role === 'TI' || role === 'ADMIN';
-  const items = navigationItems(role);
+  const items = navigationItems(role).filter((item) => !item.quick);
   return (
     <>
       <nav className="desktop-nav" aria-label="Navegação principal">
@@ -69,7 +69,7 @@ export function AppNavigation({ role, lowStock = 0 }: { role: Role; lowStock?: n
           <Plus size={20} aria-hidden="true" /> <span>Atendimento rápido</span>
         </Link>
       )}
-      {role === 'ADMIN' && (
+      {(role === 'ADMIN' || role === 'GESTOR') && (
         <Link
           href="/chamados/novo"
           className={`quick-sidebar${pathname === '/chamados/novo' ? ' active' : ''}`}
