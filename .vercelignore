@@ -1,0 +1,26 @@
+# Upload do vercel deploy: mesmo escopo do Git, nunca .env locais nem backups.
+node_modules/
+.next/
+out/
+.env
+.env.*
+!.env.example
+src/generated/
+*.tsbuildinfo
+coverage/
+test-results/
+playwright-report/
+.DS_Store
+*.log
+*.key
+*.pem
+*.p12
+*.passphrase
+!.env.production.example
+backups/
+*.dump
+*.cms
+.vercel/
+.supabase/
+.superpowers/
+supabase/.temp/

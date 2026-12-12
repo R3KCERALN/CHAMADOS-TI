@@ -2,9 +2,14 @@ import { db } from './db';
 import { AppError } from './errors';
 import type { Prisma } from '@/generated/prisma/client';
 type Tx = Prisma.TransactionClient;
-export const TEAM_KEYS = ['TI', 'ELETRICA'] as const;
+export const TEAM_KEYS = ['TI', 'ELETRICA', 'FROTA', 'OBRAS'] as const;
 export type TeamKey = (typeof TEAM_KEYS)[number];
-export const teamLabels: Record<TeamKey, string> = { TI: 'TI', ELETRICA: 'Elétrica' };
+export const teamLabels: Record<TeamKey, string> = {
+  TI: 'TI',
+  ELETRICA: 'Elétrica',
+  FROTA: 'Frota',
+  OBRAS: 'Obras',
+};
 const isTeamKey = (key: string): key is TeamKey => (TEAM_KEYS as readonly string[]).includes(key);
 export async function teamOptions(client: Tx | typeof db, organizationId: string) {
   const teams = await client.team.findMany({

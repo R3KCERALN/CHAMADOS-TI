@@ -69,6 +69,9 @@ export default async function ManagementPage({
       <Link className="button secondary" href="/gestor/estoque">
         Relatórios de estoque
       </Link>
+      <Link className="button secondary" href="/gestor/veiculos">
+        Veículos
+      </Link>
       <div className="page-heading">
         <div>
           <span className="eyebrow">GESTÃO · VISÃO GERAL</span>
@@ -94,7 +97,7 @@ export default async function ManagementPage({
         <a href="#backlog">Backlog</a>
       </nav>
       <InvalidFilterNotice aviso={params.aviso} />
-      <ManagementFilters options={options} values={values} />
+      <ManagementFilters options={options} values={values} showChips={false} />
       <div className="active-filter-summary" aria-label="Filtros ativos">
         <strong>Filtros ativos</strong>
         <ul>

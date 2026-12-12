@@ -149,9 +149,12 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await page.goto('/chamados/novo');
   await expect(page.getByLabel('Onde está o problema?')).toHaveCount(0);
   const teamGroup = page.getByRole('group', { name: 'Para qual equipe é o chamado?' });
-  await expect(teamGroup.getByRole('radio')).toHaveCount(2);
-  await expect(teamGroup.getByRole('radio', { name: /^TI/ })).not.toBeChecked();
-  await expect(teamGroup.getByRole('radio', { name: /^Elétrica/ })).not.toBeChecked();
+  const teamRadios = teamGroup.getByRole('radio');
+  await expect(teamRadios).toHaveCount(4);
+  for (const [index, name] of ['TI', 'Elétrica', 'Frota', 'Obras'].entries()) {
+    await expect(teamRadios.nth(index)).toHaveAccessibleName(new RegExp(`^${name}`));
+    await expect(teamRadios.nth(index)).not.toBeChecked();
+  }
   await expect(page.getByText('A equipe escolhida receberá seu chamado.')).toBeVisible();
   await accessible(page);
   await page
@@ -189,7 +192,7 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/chamados?filtro=novos');
   await expect(page.getByRole('searchbox', { name: 'Buscar chamado' })).toBeVisible();
-  await expect(page.getByText('Mais filtros', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Filtros(?: \(\d+\))?$/ })).toBeVisible();
   expect(await page.locator('.mobile-nav a').count()).toBeLessThanOrEqual(6);
   await expect(page.locator('.mobile-nav a[aria-current="page"]')).toHaveText('Chamados');
   await expect(
@@ -201,26 +204,42 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
     .filter({ hasText: 'Não consigo abrir o sistema financeiro' })
     .click();
   const description = page.locator('.description');
-  const primaryAction = page.locator('.primary-actions');
+  const primaryAction = page.locator('.ticket-action-bar');
   const ticketContext = page.locator('.ticket-context');
   await expect(description).toBeVisible();
   await expect(primaryAction).toBeVisible();
-  await expect(ticketContext).toBeAttached();
-  const [descriptionBox, actionBox, contextBox] = await Promise.all([
-    description.boundingBox(),
+  await expect(ticketContext).toHaveCount(0);
+  // On mobile the action of the moment is no longer in the flow below the description: it is
+  // fixed and stacked directly on the tab bar.
+  const [actionBox, tabsBox] = await Promise.all([
     primaryAction.boundingBox(),
-    ticketContext.boundingBox(),
+    page.getByRole('navigation', { name: 'Seções do chamado', exact: true }).boundingBox(),
   ]);
-  expect(descriptionBox!.y).toBeLessThan(actionBox!.y);
-  expect(actionBox!.y).toBeLessThan(contextBox!.y);
+  expect(await primaryAction.evaluate((el) => getComputedStyle(el).position)).toBe('fixed');
+  expect(Math.abs(actionBox!.y + actionBox!.height - tabsBox!.y)).toBeLessThanOrEqual(1);
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: 'Detalhes', exact: true })
+    .click();
+  await expect(ticketContext).toBeAttached();
+  await page.locator('summary').filter({ hasText: 'Classificação técnica' }).click();
   await page
     .getByLabel('Categoria técnica', { exact: true })
     .selectOption({ label: 'E2E Rede / Internet' });
   await page.getByLabel('Complexidade operacional').selectOption('ALTA');
   await page.getByRole('button', { name: 'Salvar classificação' }).click();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: /^Histórico/ })
+    .click();
   await expect(page.locator('.timeline')).toContainText('Categoria técnica alterada');
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: /^Atendimento/ })
+    .click();
   await page.getByRole('button', { name: 'Assumir chamado' }).click();
   await expect(page.getByText('Em atendimento', { exact: true })).toBeVisible();
+  await page.getByText('Mais ações', { exact: true }).click();
   await page
     .getByLabel('Adicionar apoio', { exact: true })
     .selectOption({ label: 'Carla Técnica · TI' });
@@ -239,23 +258,32 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await page.getByRole('button', { name: 'Retomar atendimento' }).click();
   await expect(page.getByText('Em atendimento', { exact: true })).toBeVisible();
   await page.getByText('Resolver chamado', { exact: true }).click();
+  await page.locator('#resolution-complexity').selectOption('MEDIA');
   await page
-    .getByLabel('Como foi resolvido? (opcional)')
+    .getByLabel('Relatório da resolução')
     .fill('Fonte substituída e sistema validado com a solicitante.');
   await page.getByRole('button', { name: 'Confirmar resolução' }).click();
-  await expect(page.getByText('Resolvido', { exact: true })).toBeVisible();
+  await expect(page.getByText('Resolvido, aguardando confirmação', { exact: true })).toBeVisible();
   await noOverflow(page);
   await page.screenshot({ path: 'test-results/screenshots/resolved-mobile.png', fullPage: true });
   await accessible(page);
   await logout(page);
   await login(page, 'ana.financeiro', finalPassword);
   await page.goto(ticketUrl);
-  await expect(page.getByText('Resolvido', { exact: true })).toBeVisible();
+  await expect(page.getByText('Resolvido, aguardando confirmação', { exact: true })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: /^Histórico/ })
+    .click();
   await expect(page.locator('.timeline')).toContainText('Atendimento iniciado');
   await expect(page.locator('.timeline')).toContainText('Técnico de apoio adicionado');
   await expect(page.locator('.timeline')).toContainText('Colocado em espera');
   await expect(page.locator('.timeline')).toContainText('Atendimento retomado');
   await expect(page.locator('.timeline')).toContainText('Chamado resolvido');
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: /^Atendimento/ })
+    .click();
   await expect(page.locator('.comment')).toContainText('Identificamos uma falha');
   await expect(page.getByRole('button', { name: 'Assumir chamado' })).toHaveCount(0);
   await logout(page);
@@ -277,6 +305,10 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await accessible(page);
   await page.getByRole('button', { name: 'Iniciar atendimento' }).click();
   await expect(page.getByText('Em atendimento', { exact: true })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: 'Detalhes', exact: true })
+    .click();
   await expect(page.locator('.assignee-name')).toHaveText('Bruno Técnico');
   await expect(page.locator('.ticket-facts')).toContainText('Ana Financeiro');
   await expect(page.locator('.page-heading .eyebrow')).toContainText('ATENDIMENTO RÁPIDO');
@@ -297,9 +329,17 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
     fullPage: true,
   });
   await page.getByRole('button', { name: 'Iniciar atendimento', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: 'Detalhes', exact: true })
+    .click();
   await expect(page.locator('.ticket-facts')).toContainText('João - Reposição');
   await expect(page.locator('.ticket-facts')).toContainText('E2E Belém');
   await expect(page.locator('.ticket-facts')).toContainText('Registrado por');
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: /^Histórico/ })
+    .click();
   await expect(page.locator('.timeline')).toContainText(
     'Atendimento rápido registrado por Bruno Técnico',
   );
@@ -315,9 +355,18 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await page.goto(ticketUrl);
   await expect(page.getByRole('heading', { name: 'Não encontramos este registro.' })).toBeVisible();
   await page.goto(electricUrl);
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: 'Detalhes', exact: true })
+    .click();
   await expect(page.getByText('Elétrica', { exact: true }).first()).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: /^Atendimento/ })
+    .click();
   await page.getByRole('button', { name: 'Assumir chamado' }).click();
   await expect(page.getByText('Em atendimento', { exact: true })).toBeVisible();
+  await page.getByText('Mais ações', { exact: true }).click();
   await page
     .getByLabel('Adicionar apoio', { exact: true })
     .selectOption({ label: 'Bruno Técnico · TI' });
@@ -326,7 +375,13 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await logout(page);
   await login(page, 'bruno.ti', finalPassword);
   await page.goto(electricUrl);
-  await expect(page.getByText('Tomada da bancada do financeiro')).toBeVisible();
+  await expect(
+    page.locator('.description').filter({ hasText: 'Tomada da bancada do financeiro' }),
+  ).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Seções do chamado', exact: true })
+    .getByRole('link', { name: 'Detalhes', exact: true })
+    .click();
   await expect(page.locator('.assignee-name')).toHaveText('Eduardo Eletricista');
   await expect(page.getByRole('button', { name: 'Assumir chamado' })).toHaveCount(0);
   await page.goto('/chamados?filtro=apoio');
@@ -340,10 +395,13 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await expect(page.getByRole('heading', { name: 'Não encontramos este registro.' })).toBeVisible();
   await page.goto('/gestor');
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole('button', { name: /^Filtros/ }).click();
   await page.getByLabel('Período', { exact: true }).selectOption('7dias');
   await page.getByLabel('Setor solicitante', { exact: true }).selectOption({ label: 'Financeiro' });
   await page.getByLabel('Técnico', { exact: true }).selectOption({ label: 'Bruno Técnico' });
-  await page.getByRole('button', { name: 'Aplicar filtros' }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get('technician')).not.toBeNull();
+  await expect(page.locator('form.auto-apply-form:visible')).toHaveAttribute('aria-busy', 'false');
+  await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/periodo=7dias/);
   await expect(page.getByRole('navigation', { name: 'Seções do panorama' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible();
@@ -389,13 +447,16 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await page.goto('/gestor/filiais');
   await page.getByRole('link', { name: 'E2E Belém', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'E2E Belém', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Filtros/ }).click();
   await page
     .getByLabel('Unidade', { exact: true })
     .selectOption({ label: 'Depósito E2E — E2E Belém' });
-  await page.getByRole('button', { name: 'Aplicar filtros', exact: true }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get('unit')).not.toBeNull();
+  await expect(page.locator('form.auto-apply-form:visible')).toHaveAttribute('aria-busy', 'false');
+  await page.keyboard.press('Escape');
   await accessible(page);
   await page.getByRole('link', { name: 'Consultar chamados', exact: true }).click();
-  await expect(page.locator('table')).toContainText('João - Reposição');
+  await expect(page.locator('table:visible')).toContainText('João - Reposição');
   const locationCsv = await page
     .getByRole('link', { name: 'Exportar período CSV', exact: true })
     .getAttribute('href');
@@ -455,4 +516,15 @@ test('manifest, ícones e proteção contra POST de outra origem', async ({ requ
   const page = await request.get('/login');
   expect(page.headers()['x-frame-options']).toBe('DENY');
   expect(page.headers()['x-content-type-options']).toBe('nosniff');
+});
+
+test('otimizador de imagens responde 404 inclusive em prefetch', async ({ request }) => {
+  for (const path of ['/_next/image?url=%2Ficons%2Ficon-192.png&w=64&q=75', '/_next/image/test']) {
+    expect((await request.get(path)).status()).toBe(404);
+    expect(
+      (
+        await request.get(path, { headers: { 'next-router-prefetch': '1', purpose: 'prefetch' } })
+      ).status(),
+    ).toBe(404);
+  }
 });

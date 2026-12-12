@@ -5,6 +5,7 @@ import { APP_ORGANIZATION_ID } from './config';
 import { AppError } from './errors';
 import { loginThrottleAddress } from './login-ip-throttle';
 import { passwordSchema, usernameSchema } from './validation';
+import { currentRelease } from './release-notes';
 export const publicUserSelect = {
   id: true,
   name: true,
@@ -18,8 +19,15 @@ export const publicUserSelect = {
   role: true,
   active: true,
   mustChangePassword: true,
+  releaseNotesAckedVersion: true,
   stockKeeper: true,
 } as const;
+export async function acknowledgeReleaseNotes(userId: string): Promise<void> {
+  await db.user.updateMany({
+    where: { id: userId, active: true, organizationId: APP_ORGANIZATION_ID },
+    data: { releaseNotesAckedVersion: currentRelease.id },
+  });
+}
 export const hashPassword = (password: string) =>
   argon2.hash(passwordSchema.parse(password), {
     type: argon2.argon2id,

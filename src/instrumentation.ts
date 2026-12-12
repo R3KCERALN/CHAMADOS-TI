@@ -10,6 +10,8 @@ export async function register() {
         throw error;
       }
     }
+    const { isVercel } = await import('./lib/hosting');
+    if (isVercel()) return;
     const { startPushWorker } = await import('./lib/push-worker');
     startPushWorker();
     const { startStockMaintenance } = await import('./lib/stock-review');

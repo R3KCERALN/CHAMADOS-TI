@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import './redesign.css';
 import { PwaRegister } from '@/components/pwa-register';
 import { connection } from 'next/server';
 export const metadata: Metadata = {

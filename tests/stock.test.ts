@@ -705,7 +705,11 @@ test('apoio da outra equipe registra material no chamado; solicitante e técnico
 test('material esquecido: até 48 h depois de resolver vale; depois, não', async () => {
   const target = await material(null, '10');
   const ticket = await claimedTicket();
-  await changeStatus(tech, ticket.id, { status: 'RESOLVIDO', note: 'Tomada trocada.' });
+  await changeStatus(tech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Tomada trocada. Serviço concluído.',
+    complexity: 'BAIXA',
+  });
   await use(tech, ticket.id, target.id);
   await db.ticket.update({
     where: { id: ticket.id },
@@ -986,7 +990,11 @@ test('replay de uso reconhece lançamento antes do prazo ou estado mudar, sem de
   await use(electrician, ticket.id, target.id, '1', supportKey);
   await setSupport(tech, ticket.id, electrician, false);
   await assert.rejects(use(electrician, ticket.id, target.id, '1', supportKey), { status: 404 });
-  await changeStatus(tech, ticket.id, { status: 'RESOLVIDO', note: 'Serviço concluído' });
+  await changeStatus(tech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído Serviço concluído.',
+    complexity: 'BAIXA',
+  });
   await db.ticket.update({
     where: { id: ticket.id },
     data: { resolvedAt: new Date(Date.now() - 47 * HOUR) },

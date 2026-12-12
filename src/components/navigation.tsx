@@ -3,16 +3,9 @@
 import Link from 'next/link';
 import { useStockCount } from './stock/count-provider';
 import { usePathname } from 'next/navigation';
-import {
-  ArrowUpRight,
-  ChartNoAxesCombined,
-  LayoutGrid,
-  ListTodo,
-  Plus,
-  Settings2,
-  Boxes,
-} from 'lucide-react';
+import { ChartNoAxesCombined, LayoutGrid, ListTodo, Plus, Settings2, Boxes } from 'lucide-react';
 import type { Role } from '@/generated/prisma/client';
+import { isRequesterRole } from '@/lib/requester';
 import { organizationLabels as labels } from '@/lib/organization-labels';
 
 type Item = {
@@ -22,10 +15,12 @@ type Item = {
   exact?: boolean;
   quick?: boolean;
   activePrefix?: string;
+  inactivePath?: string;
   mobileLabel?: string;
 };
 
 function current(pathname: string, item: Item) {
+  if (pathname === item.inactivePath) return false;
   if (item.exact) return pathname === item.href;
   return pathname.startsWith(item.activePrefix || item.href);
 }
@@ -45,10 +40,16 @@ export function AppNavigation({ role, lowStock = 0 }: { role: Role; lowStock?: n
             <Link
               href={item.href}
               key={item.href}
-              className={active ? 'active' : undefined}
+              className={
+                item.quick
+                  ? `quick-sidebar${active ? ' active' : ''}`
+                  : active
+                    ? 'active'
+                    : undefined
+              }
               aria-current={active ? 'page' : undefined}
             >
-              <Icon size={19} aria-hidden="true" />
+              <Icon size={20} aria-hidden="true" />
               {item.label}
               {item.href === '/estoque' && stockCount > 0 && (
                 <span className="nav-badge" aria-label={`${stockCount} materiais acabando`}>
@@ -65,8 +66,16 @@ export function AppNavigation({ role, lowStock = 0 }: { role: Role; lowStock?: n
           className={`quick-sidebar${pathname === '/atendimento-rapido' ? ' active' : ''}`}
           aria-current={pathname === '/atendimento-rapido' ? 'page' : undefined}
         >
-          <Plus size={19} aria-hidden="true" /> Atendimento rápido{' '}
-          <ArrowUpRight size={16} aria-hidden="true" />
+          <Plus size={20} aria-hidden="true" /> <span>Atendimento rápido</span>
+        </Link>
+      )}
+      {role === 'ADMIN' && (
+        <Link
+          href="/chamados/novo"
+          className={`quick-sidebar${pathname === '/chamados/novo' ? ' active' : ''}`}
+          aria-current={pathname === '/chamados/novo' ? 'page' : undefined}
+        >
+          <Plus size={20} aria-hidden="true" /> <span>Abrir chamado</span>
         </Link>
       )}
     </>
@@ -78,12 +87,21 @@ function navigationItems(role: Role): Item[] {
     ...(role === 'GESTOR'
       ? []
       : [{ href: '/', label: 'Visão geral', icon: LayoutGrid, exact: true }]),
-    ...(role !== 'GESTOR'
+    {
+      href: '/chamados',
+      label: isRequesterRole(role) ? 'Meus chamados' : 'Chamados',
+      icon: ListTodo,
+      inactivePath: role === 'GESTOR' || role === 'ADMIN' ? '/chamados/novo' : undefined,
+    },
+    ...(role === 'GESTOR'
       ? [
           {
-            href: '/chamados',
-            label: role === 'FUNCIONARIO' ? 'Meus chamados' : 'Chamados',
-            icon: ListTodo,
+            href: '/chamados/novo',
+            label: 'Abrir chamado',
+            mobileLabel: '+ Abrir',
+            icon: Plus,
+            quick: true,
+            exact: true,
           },
         ]
       : []),
@@ -102,7 +120,13 @@ function navigationItems(role: Role): Item[] {
         ]
       : []),
     ...(['GESTOR', 'ADMIN'].includes(role)
-      ? [{ href: '/gestor', label: 'Indicadores', icon: ChartNoAxesCombined }]
+      ? [
+          {
+            href: '/gestor',
+            label: 'Indicadores',
+            icon: ChartNoAxesCombined,
+          },
+        ]
       : []),
   ];
 }
@@ -123,14 +147,19 @@ export function MobileNavigation({ role, lowStock = 0 }: { role: Role; lowStock?
     <nav className="mobile-nav" aria-label="Navegação principal">
       {mobileItems.slice(0, 6).map((item) => {
         const active = current(pathname, item);
+        const Icon = item.icon;
         return (
           <Link
             href={item.href}
             key={item.href}
             className={`${item.quick ? 'quick' : ''}${active ? ' active' : ''}`}
             aria-current={active ? 'page' : undefined}
+            aria-label={
+              item.mobileLabel ? (item.quick ? '+ Abrir chamado' : item.label) : undefined
+            }
           >
-            {item.mobileLabel || item.label}
+            <Icon size={item.quick ? 28 : 22} aria-hidden="true" />
+            <span>{item.mobileLabel || item.label}</span>
             {item.href === '/estoque' && stockCount > 0 && (
               <span className="nav-badge" aria-label={`${stockCount} materiais acabando`}>
                 {stockCount}
@@ -150,6 +179,7 @@ export function AdminNavigation() {
     ['/admin/filiais', labels.companies],
     ['/admin/unidades', labels.units],
     ['/admin/categorias', 'Categorias'],
+    ['/admin/veiculos', 'Veículos'],
   ];
   return (
     <nav className="admin-section-nav" aria-label="Cadastros da administração">

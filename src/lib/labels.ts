@@ -34,11 +34,15 @@ export const eventLabels = {
   RESPONSAVEL_ALTERADO: 'Responsável transferido',
   COMENTARIO: 'Comentário adicionado',
   RESOLVIDO: 'Chamado resolvido',
-  REABERTO: 'Chamado reaberto',
+  REABERTO: 'Solicitante informou que continua com problema',
   CATEGORIA_ALTERADA: 'Categoria técnica alterada',
   LOCALIZACAO_ALTERADA: 'Localização corrigida',
   COMPLEXIDADE_ALTERADA: 'Complexidade alterada',
   EQUIPE_ALTERADA: 'Equipe alterada',
+  VEICULO_ALTERADO: 'Veículo alterado',
+  CONFIRMADO: 'Confirmado pelo solicitante',
+  CONFIRMADO_AUTOMATICO: 'Fechado automaticamente por falta de resposta',
+  CONFIRMACAO_LEMBRETE: 'Lembrete de confirmação enviado',
 };
 export const formatDate = (date: Date) =>
   new Intl.DateTimeFormat('pt-BR', {
@@ -54,3 +58,16 @@ export const complexityLabels = {
   ALTA: 'Alta',
   CRITICA: 'Crítica',
 };
+// Linha do tempo de VEICULO_ALTERADO: os ids vêm do metadata do evento e os códigos de uma consulta.
+export function vehicleChangeLabel(metadata: unknown, codes: Map<string, string>) {
+  const { previousVehicleId, nextVehicleId } = (
+    metadata && typeof metadata === 'object' ? metadata : {}
+  ) as Record<string, unknown>;
+  const code = (vehicleId: unknown) =>
+    typeof vehicleId === 'string' ? codes.get(vehicleId) || 'outro veículo' : 'sem veículo';
+  if (typeof previousVehicleId !== 'string' && typeof nextVehicleId === 'string')
+    return `Veículo informado: ${code(nextVehicleId)}`;
+  if (typeof previousVehicleId !== 'string' && typeof nextVehicleId !== 'string')
+    return 'Veículo alterado';
+  return `Veículo alterado de ${code(previousVehicleId)} para ${code(nextVehicleId)}`;
+}

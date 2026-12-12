@@ -218,7 +218,11 @@ test('troca de equipe é bloqueada enquanto o técnico for responsável por cham
     (await db.user.findUniqueOrThrow({ where: { id: technician.id } })).teamId,
     technician.teamId,
   );
-  await service.changeStatus(technician.id, ticket.id, { status: 'RESOLVIDO', note: 'Feito.' });
+  await service.changeStatus(technician.id, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Feito. Serviço concluído.',
+    complexity: 'BAIXA',
+  });
   await change(eletrica);
   assert.equal(
     (await db.user.findUniqueOrThrow({ where: { id: technician.id } })).teamId,
@@ -256,7 +260,11 @@ test('rebaixar ADMIN para técnico é bloqueado enquanto ele for responsável po
   const unchanged = await db.user.findUniqueOrThrow({ where: { id: target.id } });
   assert.equal(unchanged.role, 'ADMIN');
   assert.equal(unchanged.teamId, null);
-  await service.changeStatus(target.id, eletricaTicket.id, { status: 'RESOLVIDO', note: 'Feito.' });
+  await service.changeStatus(target.id, eletricaTicket.id, {
+    status: 'RESOLVIDO',
+    note: 'Feito. Serviço concluído.',
+    complexity: 'BAIXA',
+  });
   await demote();
   const demoted = await db.user.findUniqueOrThrow({ where: { id: target.id } });
   assert.equal(demoted.role, 'TI');
@@ -292,7 +300,11 @@ test('TI assume chamado e fluxo NOVO → EM_ATENDIMENTO → RESOLVIDO persiste h
   const ticket = await newTicket();
   assert.equal(ticket.status, 'NOVO');
   await service.claimTicket(tech, ticket.id);
-  await service.changeStatus(tech, ticket.id, { status: 'RESOLVIDO', note: 'Fonte substituída.' });
+  await service.changeStatus(tech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Fonte substituída. Serviço concluído.',
+    complexity: 'BAIXA',
+  });
   const result = await service.getTicket(employee, ticket.id);
   assert.equal(result.status, 'RESOLVIDO');
   assert.equal(result.assigneeId, tech);
@@ -300,9 +312,9 @@ test('TI assume chamado e fluxo NOVO → EM_ATENDIMENTO → RESOLVIDO persiste h
   assert.ok(result.resolvedAt);
   assert.deepEqual(
     result.events.map((e) => e.type),
-    ['CRIADO', 'ASSUMIDO', 'RESOLVIDO'],
+    ['CRIADO', 'ASSUMIDO', 'COMPLEXIDADE_ALTERADA', 'RESOLVIDO'],
   );
-  assert.equal(result.events.at(-1)?.note, 'Fonte substituída.');
+  assert.equal(result.events.at(-1)?.note, 'Fonte substituída. Serviço concluído.');
 });
 test('dois técnicos concorrentes: exatamente um assume e um evento é gravado', async () => {
   const ticket = await newTicket();
@@ -322,7 +334,11 @@ test('funcionário e GESTOR não assumem; técnico não responsável não muda s
   await assert.rejects(service.claimTicket(manager, ticket.id), /permissão/);
   await service.claimTicket(tech, ticket.id);
   await assert.rejects(
-    service.changeStatus(tech2, ticket.id, { status: 'RESOLVIDO' }),
+    service.changeStatus(tech2, ticket.id, {
+      status: 'RESOLVIDO',
+      note: 'Serviço concluído no teste.',
+      complexity: 'BAIXA',
+    }),
     /responsável/,
   );
   await assert.rejects(service.getTicket(manager, ticket.id), /não encontrado/);
@@ -450,7 +466,11 @@ test('reset administrativo revoga sessão e exige troca; admin não remove o pr�
 test('transição inválida não altera chamado nem cria evento', async () => {
   const ticket = await newTicket();
   await assert.rejects(
-    service.changeStatus(admin, ticket.id, { status: 'RESOLVIDO' }),
+    service.changeStatus(admin, ticket.id, {
+      status: 'RESOLVIDO',
+      note: 'Serviço concluído no teste.',
+      complexity: 'BAIXA',
+    }),
     /transição/,
   );
   const result = await service.getTicket(admin, ticket.id);
@@ -624,7 +644,11 @@ test('resolver e transferir ao mesmo tempo: só uma ação vale e o histórico b
     const ticket = await newTicket();
     await service.claimTicket(tech, ticket.id);
     const results = await Promise.allSettled([
-      service.changeStatus(tech, ticket.id, { status: 'RESOLVIDO' }),
+      service.changeStatus(tech, ticket.id, {
+        status: 'RESOLVIDO',
+        note: 'Serviço concluído no teste.',
+        complexity: 'BAIXA',
+      }),
       service.assignTicket(admin, ticket.id, tech2),
     ]);
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1, `rodada ${round}`);
@@ -633,7 +657,7 @@ test('resolver e transferir ao mesmo tempo: só uma ação vale e o histórico b
     if (results[0].status === 'fulfilled') {
       assert.equal(final.status, 'RESOLVIDO');
       assert.equal(final.assigneeId, tech);
-      assert.deepEqual(types, ['CRIADO', 'ASSUMIDO', 'RESOLVIDO']);
+      assert.deepEqual(types, ['CRIADO', 'ASSUMIDO', 'COMPLEXIDADE_ALTERADA', 'RESOLVIDO']);
     } else {
       assert.equal(final.status, 'EM_ATENDIMENTO');
       assert.equal(final.assigneeId, tech2);
@@ -647,7 +671,11 @@ test('resolver e adicionar apoio ao mesmo tempo não deixa apoio em chamado reso
     const ticket = await newTicket();
     await service.claimTicket(tech, ticket.id);
     const results = await Promise.allSettled([
-      service.changeStatus(tech, ticket.id, { status: 'RESOLVIDO' }),
+      service.changeStatus(tech, ticket.id, {
+        status: 'RESOLVIDO',
+        note: 'Serviço concluído no teste.',
+        complexity: 'BAIXA',
+      }),
       service.setSupport(tech, ticket.id, tech2, true),
     ]);
     const final = await db.ticket.findUniqueOrThrow({
@@ -660,10 +688,16 @@ test('resolver e adicionar apoio ao mesmo tempo não deixa apoio em chamado reso
     if (results[1].status === 'fulfilled') {
       // Apoio entrou antes da resolução: fica registrado na ordem certa.
       assert.equal(final.participants.length, 1);
-      assert.deepEqual(types, ['CRIADO', 'ASSUMIDO', 'APOIO_ADICIONADO', 'RESOLVIDO']);
+      assert.deepEqual(types, [
+        'CRIADO',
+        'ASSUMIDO',
+        'APOIO_ADICIONADO',
+        'COMPLEXIDADE_ALTERADA',
+        'RESOLVIDO',
+      ]);
     } else {
       assert.equal(final.participants.length, 0);
-      assert.deepEqual(types, ['CRIADO', 'ASSUMIDO', 'RESOLVIDO']);
+      assert.deepEqual(types, ['CRIADO', 'ASSUMIDO', 'COMPLEXIDADE_ALTERADA', 'RESOLVIDO']);
     }
   }
 });
@@ -859,6 +893,7 @@ test('responsável ou ADMIN move o chamado para a outra equipe, que o recebe com
     nextTeamId: eletricaTeam,
     previousAssigneeId: tech,
     previousCategoryId: category.id,
+    previousVehicleId: null,
   });
   // The old team loses access; the support technician keeps it.
   await assert.rejects(service.getTicket(tech, ticket.id), notFound);
@@ -876,7 +911,11 @@ test('não move para a mesma equipe, nem chamado resolvido, nem quem não é res
   await assert.rejects(service.moveTicketTeam(eletricista, ticket.id, eletricaTeam), forbidden);
   await assert.rejects(service.moveTicketTeam(employee, ticket.id, eletricaTeam));
   await assert.rejects(service.moveTicketTeam(tech, ticket.id, 'equipe-inexistente'), /equipe/);
-  await service.changeStatus(tech, ticket.id, { status: 'RESOLVIDO' });
+  await service.changeStatus(tech, ticket.id, {
+    status: 'RESOLVIDO',
+    note: 'Serviço concluído no teste.',
+    complexity: 'BAIXA',
+  });
   await assert.rejects(
     service.moveTicketTeam(admin, ticket.id, eletricaTeam),
     /resolvido não pode mudar de equipe/,
@@ -1014,7 +1053,7 @@ test('aviso de equipe sem responsável de estoque', async () => {
     teamId: await teamId(org.id, 'TI'),
   });
   const names = async () => (await teamsWithoutStockKeeper(org.id)).map((t) => t.name).sort();
-  assert.deepEqual(await names(), ['Elétrica', 'TI']);
+  assert.deepEqual(await names(), ['Elétrica', 'Frota', 'Obras', 'TI']);
   await service.updateUser(orgAdmin.id, orgTech.id, {
     name: orgTech.name,
     username: orgTech.username,
@@ -1025,9 +1064,9 @@ test('aviso de equipe sem responsável de estoque', async () => {
     active: true,
     stockKeeper: true,
   });
-  assert.deepEqual(await names(), ['Elétrica']);
+  assert.deepEqual(await names(), ['Elétrica', 'Frota', 'Obras']);
   await db.user.update({ where: { id: orgTech.id }, data: { active: false } });
-  assert.deepEqual(await names(), ['Elétrica', 'TI']);
+  assert.deepEqual(await names(), ['Elétrica', 'Frota', 'Obras', 'TI']);
 });
 test('stockActor aplica papéis e a marca de responsável', async () => {
   const keeperTech = await makeUser('TI', { stockKeeper: true });

@@ -31,6 +31,34 @@ test('production configuration rejects unsafe URLs, cookies, demo and missing wo
   assert.doesNotThrow(() => validateProductionConfig({ NODE_ENV: 'production' }));
 });
 
+test('modo Vercel exige CRON_SECRET longo e dispensa o worker persistente', () => {
+  const vercel = {
+    ...valid,
+    APP_HOSTING: 'vercel',
+    PUSH_WORKER_ENABLED: undefined,
+    CRON_SECRET: 'x'.repeat(32),
+  };
+  assert.doesNotThrow(() => validateProductionConfig(vercel));
+  for (const CRON_SECRET of [undefined, '', 'x'.repeat(31)])
+    assert.throws(() => validateProductionConfig({ ...vercel, CRON_SECRET }));
+  assert.throws(() => validateProductionConfig({ ...vercel, VAPID_PRIVATE_KEY: '' }));
+  assert.throws(() => validateProductionConfig({ ...valid, PUSH_WORKER_ENABLED: 'false' }));
+});
+
+test('IP do login vem do cabeçalho certo em cada hospedagem', async () => {
+  const { loginAddress } = await import('../src/lib/hosting');
+  const vercel = { APP_ENV: 'production', APP_HOSTING: 'vercel' };
+  const vps = { APP_ENV: 'production' };
+  assert.equal(
+    loginAddress(new Headers({ 'x-forwarded-for': '203.0.113.7, 10.0.0.1' }), vercel),
+    '203.0.113.7',
+  );
+  assert.equal(loginAddress(new Headers(), vercel), null);
+  assert.equal(loginAddress(new Headers({ 'x-client-ip': '198.51.100.2' }), vercel), null);
+  assert.equal(loginAddress(new Headers({ 'x-client-ip': '198.51.100.2' }), vps), '198.51.100.2');
+  assert.equal(loginAddress(new Headers({ 'x-client-ip': '198.51.100.2' }), {}), undefined);
+});
+
 test('production IP throttle is persistent and rejects forged or missing addresses', async () => {
   const { limitLoginAddress } = await import('../src/lib/login-ip-throttle');
   const { db } = await import('../src/lib/db');
@@ -87,4 +115,128 @@ test('limite por IP conta a mesma /64 em conjunto e não mistura outras redes', 
   await db.loginThrottle.deleteMany({
     where: { key: { in: [key, hashKey('2001:db8:5:7::/64')] } },
   });
+});
+
+test('HSTS só em produção', async () => {
+  const { default: config } = await import('../next.config');
+  const previous = process.env.APP_ENV;
+  try {
+    process.env.APP_ENV = 'production';
+    const production = await config.headers!();
+    assert.deepEqual(
+      production
+        .find((entry) => entry.source === '/:path*')
+        ?.headers.find((header) => header.key === 'Strict-Transport-Security'),
+      { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+    );
+    delete process.env.APP_ENV;
+    const local = await config.headers!();
+    assert.equal(
+      local
+        .find((entry) => entry.source === '/:path*')
+        ?.headers.some((header) => header.key === 'Strict-Transport-Security'),
+      false,
+    );
+  } finally {
+    if (previous === undefined) delete process.env.APP_ENV;
+    else process.env.APP_ENV = previous;
+  }
+});
+test('proxy bloqueia otimizador e seus subcaminhos', async () => {
+  const { proxy } = await import('../src/proxy');
+  const { NextRequest } = await import('next/server');
+  for (const path of ['/_next/image', '/_next/image/test'])
+    assert.equal(proxy(new NextRequest(`https://example.invalid${path}`)).status, 404);
+});
+
+test('polling usa 30 s em produção e 5 s fora dela', async () => {
+  const { execFileSync } = await import('node:child_process');
+  for (const [environment, interval] of [
+    ['production', '30000'],
+    ['development', '5000'],
+  ]) {
+    const result = execFileSync(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '--input-type=module',
+        '-e',
+        "import { LIVE_POLL_MS } from './src/lib/config.ts'; console.log(LIVE_POLL_MS)",
+      ],
+      { env: { ...process.env, APP_ENV: environment }, encoding: 'utf8' },
+    );
+    assert.equal(result.trim(), interval);
+  }
+});
+
+test('segredo agendado recusa espaços e caracteres incompatíveis com cabeçalhos', async () => {
+  const { scheduledAuthorized } = await import('../src/lib/scheduled-run');
+  for (const secret of [
+    ' '.repeat(32),
+    'x'.repeat(32) + '\n',
+    'x'.repeat(16) + ' ' + 'x'.repeat(16),
+  ]) {
+    assert.throws(() =>
+      validateProductionConfig({ ...valid, APP_HOSTING: 'vercel', CRON_SECRET: secret }),
+    );
+    assert.equal(scheduledAuthorized(`Bearer ${secret}`, secret), false);
+  }
+});
+test('Vercel mantém exigência de cada campo VAPID', () => {
+  for (const field of ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'])
+    assert.throws(() =>
+      validateProductionConfig({
+        ...valid,
+        APP_HOSTING: 'vercel',
+        CRON_SECRET: 'fake-test-secret-'.repeat(3),
+        [field]: '',
+      }),
+    );
+});
+test('limite JSON recusa Content-Length acima de 256 KiB e permite stream sem tamanho', async () => {
+  const { verifyJsonContentLength } = await import('../src/lib/request-size');
+  assert.throws(
+    () => verifyJsonContentLength(new Headers({ 'content-length': String(256 * 1024 + 1) })),
+    { status: 413 },
+  );
+  assert.throws(() => verifyJsonContentLength(new Headers({ 'content-length': '-1' })), {
+    status: 413,
+  });
+  assert.doesNotThrow(() =>
+    verifyJsonContentLength(new Headers({ 'content-length': String(256 * 1024) })),
+  );
+  assert.doesNotThrow(() => verifyJsonContentLength(new Headers()));
+});
+
+test('scripts de demonstração recusam rodar fora de central_suporte_demo ou sem SEED_DEMO, antes de qualquer escrita', async () => {
+  const { spawnSync } = await import('node:child_process');
+  // Nenhum destes bancos é conectado: a guarda dispara antes de qualquer acesso.
+  const base = new URL(process.env.DATABASE_URL!);
+  const other = new URL(base);
+  other.pathname = '/central_test_refusal';
+  const refused = 'postgresql://nobody:nobody@127.0.0.1:1/central_suporte_demo';
+  const expected =
+    /Seed fictício permitido somente com SEED_DEMO=true no banco central_suporte_demo/;
+  for (const script of ['prisma/demo-fleet.ts', 'prisma/seed-demo.ts'])
+    for (const env of [
+      { DATABASE_URL: other.toString(), SEED_DEMO: 'true', DEMO_PASSWORD: 'senha-de-teste-123' },
+      { DATABASE_URL: refused, SEED_DEMO: 'false', DEMO_PASSWORD: 'senha-de-teste-123' },
+      { DATABASE_URL: refused, SEED_DEMO: '', DEMO_PASSWORD: 'senha-de-teste-123' },
+    ]) {
+      const result = spawnSync(process.execPath, ['--import', 'tsx', script], {
+        env: { ...process.env, ...env },
+        encoding: 'utf8',
+        timeout: 60000,
+      });
+      assert.notEqual(result.status, 0, script);
+      assert.match(result.stderr, expected, script);
+    }
+  const missingPassword = spawnSync(process.execPath, ['--import', 'tsx', 'prisma/demo-fleet.ts'], {
+    env: { ...process.env, DATABASE_URL: refused, SEED_DEMO: 'true', DEMO_PASSWORD: '' },
+    encoding: 'utf8',
+    timeout: 60000,
+  });
+  assert.notEqual(missingPassword.status, 0);
+  assert.match(missingPassword.stderr, /Configure DEMO_PASSWORD/);
 });

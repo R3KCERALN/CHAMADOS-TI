@@ -1,18 +1,18 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { locationOptions } from '@/lib/organization-service';
 import { teamOptions } from '@/lib/teams';
+import { vehicleOptions, vehicleLabel } from '@/lib/vehicle-service';
 import { db } from '@/lib/db';
 import { LocationFields } from '@/components/location-fields';
 import { TicketForm } from '@/components/ticket-form';
 export default async function NewTicketPage() {
   const user = await requireUser();
-  if (user.role === 'GESTOR') redirect('/gestor');
-  const [companies, teams] = await Promise.all([
+  const [companies, teams, vehicles] = await Promise.all([
     locationOptions(user.id),
     teamOptions(db, user.organizationId),
+    vehicleOptions(user.id),
   ]);
   return (
     <div className="narrow">
@@ -28,7 +28,10 @@ export default async function NewTicketPage() {
         </div>
       </div>
       <section className="panel padded">
-        <TicketForm teams={teams}>
+        <TicketForm
+          teams={teams}
+          vehicles={vehicles.map((v) => ({ id: v.id, code: v.code, label: vehicleLabel(v) }))}
+        >
           <LocationFields
             companies={companies}
             initialCompanyId={user.primaryCompanyId}

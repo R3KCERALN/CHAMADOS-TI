@@ -8,7 +8,6 @@ export default defineConfig({
   timeout: 120000,
   reporter: 'list',
   use: {
-    baseURL: 'http://localhost:3100',
     headless: true,
     viewport: { width: 1440, height: 1000 },
     launchOptions: existsSync('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
@@ -17,11 +16,40 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
-  webServer: {
-    command: 'npm run start -- --port 3100',
-    url: 'http://localhost:3100/login',
-    reuseExistingServer: false,
-    timeout: 60000,
-    env: { APP_URL: 'http://localhost:3100', COOKIE_SECURE: 'false' },
-  },
+  projects: [
+    {
+      name: 'app',
+      testIgnore: /novidades\.spec\.ts/,
+      use: { baseURL: 'http://localhost:3100' },
+    },
+    {
+      name: 'novidades',
+      testMatch: /novidades\.spec\.ts/,
+      use: { baseURL: 'http://localhost:3101' },
+    },
+  ],
+  webServer: [
+    {
+      command: 'npm run start -- --port 3100',
+      url: 'http://localhost:3100/login',
+      reuseExistingServer: false,
+      timeout: 60000,
+      env: {
+        APP_URL: 'http://localhost:3100',
+        COOKIE_SECURE: 'false',
+        RELEASE_NOTES_DISABLED: 'true',
+      },
+    },
+    {
+      command: 'npm run start -- --port 3101',
+      url: 'http://localhost:3101/login',
+      reuseExistingServer: false,
+      timeout: 60000,
+      env: {
+        APP_URL: 'http://localhost:3101',
+        COOKIE_SECURE: 'false',
+        RELEASE_NOTES_DISABLED: 'false',
+      },
+    },
+  ],
 });

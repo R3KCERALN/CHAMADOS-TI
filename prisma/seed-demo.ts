@@ -4,6 +4,7 @@ import { APP_ORGANIZATION_ID } from '../src/lib/config';
 import { validCnpj } from '../src/lib/cnpj';
 import { db } from '../src/lib/db';
 import { hashPassword } from '../src/lib/auth-service';
+import { addFleet } from './demo-fleet-data';
 import type {
   Role,
   Company,
@@ -186,8 +187,9 @@ async function main() {
   }
   await addLocations();
   await addStock();
+  await addFleet(process.env.DEMO_PASSWORD);
   console.log(
-    'Demonstração criada em banco separado: 54 chamados, 4 técnicos (1 inativo), 3 funcionários e 1 gestor. Senha: DEMO_PASSWORD do .env.demo; troca obrigatória.',
+    'Demonstração criada em banco separado: 54 chamados, 4 técnicos (1 inativo), 3 funcionários e 1 gestor, mais 3 veículos, técnicos de Frota e Obras e 4 chamados da Frota. Senha: DEMO_PASSWORD do .env.demo; troca obrigatória.',
   );
 }
 async function addStock() {

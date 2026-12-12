@@ -83,7 +83,7 @@ export function metricsCTE(
       lead(e."fromStatus") OVER (PARTITION BY e."ticketId" ORDER BY e.sequence) AS next_from,
       row_number() OVER (PARTITION BY e."ticketId" ORDER BY e.sequence DESC) AS last_row
     FROM "TicketEvent" e JOIN base b ON b.id=e."ticketId"
-    WHERE e."toStatus" IS NOT NULL AND e.type IN ('CRIADO','ASSUMIDO','AGUARDANDO','RETOMADO','RESOLVIDO','STATUS_ALTERADO','EQUIPE_ALTERADA')
+    WHERE e."toStatus" IS NOT NULL AND e.type IN ('CRIADO','ASSUMIDO','AGUARDANDO','RETOMADO','RESOLVIDO','STATUS_ALTERADO','EQUIPE_ALTERADA','REABERTO')
   ), intervals AS (
     SELECT e.*, CASE WHEN e."toStatus"='RESOLVIDO' THEN e."createdAt"
       ELSE LEAST(COALESCE(e.next_at,b."resolvedAt",p.now_at),COALESCE(b."resolvedAt",p.now_at)) END AS until_at
@@ -109,10 +109,10 @@ export function metricsCTE(
       b."resolvedAt">=p.start_at AND b."resolvedAt"<p.end_at AS resolved_period
     FROM base b LEFT JOIN durations d ON b.id=d."ticketId",p
   ), assignment_intervals AS (
-    SELECT e."ticketId",e."targetUserId" AS user_id,e."createdAt" AS since_at,
+    SELECT e."ticketId",CASE WHEN e.type='RESOLVIDO' THEN NULL ELSE e."targetUserId" END AS user_id,e."createdAt" AS since_at,
       lead(e."createdAt") OVER (PARTITION BY e."ticketId" ORDER BY e.sequence) AS until_at
     FROM "TicketEvent" e JOIN base b ON b.id=e."ticketId"
-    WHERE (e.type IN ('ASSUMIDO','RESPONSAVEL_ALTERADO') AND e."targetUserId" IS NOT NULL) OR e.type='EQUIPE_ALTERADA'
+    WHERE (e.type IN ('ASSUMIDO','RESPONSAVEL_ALTERADO') AND e."targetUserId" IS NOT NULL) OR e.type IN ('EQUIPE_ALTERADA','REABERTO','RESOLVIDO')
   ), principal_period AS (
     SELECT DISTINCT a."ticketId",a.user_id FROM assignment_intervals a JOIN base b ON b.id=a."ticketId",p
     WHERE a.user_id IS NOT NULL AND a.since_at<p.end_at AND (COALESCE(a.until_at,b."resolvedAt",p.now_at)>p.start_at OR a.since_at>=p.start_at)

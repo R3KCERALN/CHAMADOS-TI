@@ -1,6 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 export function proxy(request: NextRequest) {
+  if (
+    request.nextUrl.pathname === '/_next/image' ||
+    request.nextUrl.pathname.startsWith('/_next/image/')
+  )
+    return new NextResponse(null, { status: 404 });
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const csp =
     `default-src 'self'; script-src 'self' 'nonce-${nonce}' 'strict-dynamic'` +
@@ -19,6 +24,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/_next/image/:path*',
     {
       source:
         '/((?!_next/static|_next/image|icons/|favicon\\.ico$|sw\\.js$|manifest\\.webmanifest$).*)',

@@ -99,7 +99,7 @@ Leitura em lotes de 500, por número sequencial, dentro de uma transação repea
 
 Não calculamos horas individuais trabalhadas, utilização percentual, custo, SLA, score de complexidade, eficiência pessoal, ranking nem “melhor/pior técnico”. Não há dados de jornada, dedicação exclusiva ou metas de capacidade que sustentem esses números. Sobrecarga é investigada pela combinação de backlog, espera, complexidade e contexto, sem rótulo automático.
 
-Não reconstruímos a classificação antiga por período nem reabrimos chamados. Nenhuma métrica depende de reabertura nesta entrega. Reabertura futura exigirá atualizar este contrato e os testes para ciclos múltiplos.
+Não reconstruímos a classificação antiga por período. A reabertura por recusa do solicitante é tratada em “Confirmação e reabertura”, abaixo.
 
 ## Organização, filial, unidade e solicitantes — V1.2
 
@@ -117,7 +117,7 @@ Nomes de Company/Unit vêm dos cadastros atuais; localização do Ticket pode se
 
 ## Equipes — V1.3
 
-O sistema tem duas equipes técnicas (TI e Elétrica). Cada chamado pertence a uma equipe e o CSV traz a coluna **Equipe**, logo depois do número.
+O sistema tem quatro equipes técnicas (TI, Elétrica, Frota e Obras). Cada chamado pertence a uma equipe e o CSV traz a coluna **Equipe**, logo depois do número.
 
 - **Filtro de equipe** (parâmetro `team`): usa a **equipe atual do chamado**, combinado com os demais filtros e sempre limitado à organização do ator. Vale para panorama, filiais, consulta de chamados, tela Equipe e CSV.
 - **Mover de equipe** devolve o chamado a NOVO, sem responsável, e registra `EQUIPE_ALTERADA` com o status anterior e NOVO. O intervalo anterior à mudança continua no histórico do chamado, portanto tempos de espera e ativo permanecem disponíveis. Apoios são mantidos.
@@ -134,3 +134,29 @@ O estoque é único por organização. As três coortes são independentes:
 - **Ferramentas fora do lugar:** ferramentas ativas atualmente com alguém, pela equipe atual do item, em ordem da retirada mais antiga. O tempo corrido usa um único instante de consulta. Período e equipe de quem usou não restringem esta coorte atual.
 
 CSV exporta todos os movimentos do período e seus snapshots de equipe, em transação repeatable-read e páginas de 500, com proteção contra fórmulas. O PDF usa os mesmos filtros e consultas, com limite explícito de 2.000 linhas por tabela e indicação de usar o CSV quando houver corte.
+
+## Veículos
+
+Telas `/gestor/veiculos` (lista) e `/gestor/veiculos/[id]` (histórico), só para ADMIN e GESTOR e sempre limitadas à organização do ator. Implementação: `src/lib/vehicle-analytics.ts`, com uma única consulta agrupada no PostgreSQL (veículo com `LEFT JOIN` nos chamados), sem consulta por veículo.
+
+- **Chamados no período:** contados pela **data de abertura** (`createdAt` em `[início, fim)`), não pela resolução.
+- **Veículo atual:** o chamado conta para o veículo que ele tem **agora** (`Ticket.vehicleId`). Se a placa for corrigida de A para B, o chamado deixa A e passa a contar em B, em todos os períodos; a troca fica no histórico do próprio chamado.
+- **Filtro de filial:** usa a filial **do veículo** (`Vehicle.companyId`), não a do chamado; `company=none` traz os veículos sem filial.
+- **Situação:** `ativos` (padrão), `inativos` ou `todos`. Outro valor é filtro inválido.
+- **Abertos agora:** chamados com status diferente de RESOLVIDO no momento da consulta, sem corte de período.
+- **Tempo total:** `resolvedAt − createdAt` em minutos, só para resolvidos; chamado aberto aparece como "—", nunca zero.
+- **Histórico:** número, abertura, categoria, situação, responsável final e tempo total, do mais recente ao mais antigo. Não traz descrição, solicitante, comentários nem fotos. Só o ADMIN tem link para o chamado; o GESTOR vê o número como texto, porque não acessa o detalhe operacional.
+- Ordem da lista: chamados no período (maior primeiro), depois código. 50 linhas por página.
+
+## Confirmação e reabertura
+
+Resolver um chamado de solicitante FUNCIONARIO ativo o deixa `RESOLVIDO` com confirmação `PENDENTE`; o solicitante confirma ou recusa. A recusa registra um evento `REABERTO` (de RESOLVIDO para EM_ATENDIMENTO ou NOVO) e o chamado pode ser resolvido de novo, em ciclos múltiplos.
+
+- **A resolução que conta é a última.** A recusa limpa `resolvedAt`; o chamado deixa de ser resolvido no período e a resolução só passa a existir quando for resolvido outra vez. A segunda resolução conta uma única vez, no período do segundo `resolvedAt`, creditada ao responsável final, e o tempo total até resolução usa esse segundo `resolvedAt`.
+- **Backlog:** o chamado recusado volta ao backlog atual (EM_ATENDIMENTO se o responsável continua apto, NOVO sem responsável caso contrário). O responsável anterior de um chamado devolvido a NOVO não é principal atual e não tem carteira nele; a participação histórica no período continua contando.
+- **Tempos continuam disponíveis.** `REABERTO` é uma transição de estado reconhecida no encadeamento do histórico (a lista de transições e os intervalos de responsabilidade), logo o chamado reaberto não vira “histórico insuficiente”.
+- **O intervalo de espera pelo solicitante não é tempo do técnico.** O estado RESOLVIDO não inicia intervalo operacional: o tempo ativo é a soma dos trechos em atendimento antes da recusa e depois dela, sem o período entre a resolução e a recusa; esse período também não é espera (AGUARDANDO).
+- **A participação principal termina na resolução.** O intervalo do responsável encerra no evento RESOLVIDO; a espera pelo solicitante não conta como participação, e uma recusa que mantém o responsável abre um novo intervalo a partir do evento REABERTO. Período inteiramente dentro dessa espera não conta o chamado como principal.
+- **Chamado PENDENTE conta como resolvido:** está `RESOLVIDO`, entra nas resoluções do período e fora do backlog, sem esperar a confirmação.
+- **Recusa que devolve NOVO limpa `startedAt`**, exigência do CHECK `assignment_matches_status` (o mesmo caso da mudança de equipe). A primeira resposta continua sendo o primeiro evento ASSUMIDO, portanto não é afetada.
+- A contagem “aguardando confirmação” por filial fica para o perfil Gerente.
