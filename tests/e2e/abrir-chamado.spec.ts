@@ -138,7 +138,9 @@ async function requesterDetail(page: Page) {
 async function createFromForm(page: Page, role: 'admin' | 'manager') {
   await expect(page.getByRole('heading', { name: 'Abrir chamado', exact: true })).toBeVisible();
   const teams = page.locator('input[name="teamId"]');
-  await expect(teams).toHaveCount(4);
+  await expect(teams).toHaveCount(2);
+  for (const [index, name] of ['TI', 'Elétrica'].entries())
+    await expect(teams.nth(index)).toHaveAccessibleName(new RegExp(`^${name}`));
   await expect(page.locator('input[name="teamId"]:checked')).toHaveCount(0);
   for (const input of await teams.all()) await expect(input).toHaveAttribute('required', '');
   await page.getByLabel('Onde está o problema?', { exact: true }).selectOption(companyId);
@@ -307,7 +309,7 @@ test('GESTOR: início e gestão preservados; atendimento rápido continua bloque
 }) => {
   await login(page, 'manager', '/');
   await expect(page).toHaveURL(/\/gestor$/);
-  for (const path of ['/gestor', '/gestor/chamados', '/gestor/veiculos']) {
+  for (const path of ['/gestor', '/gestor/chamados']) {
     await page.goto(path);
     await expect(missing(page)).toHaveCount(0);
     await expect(page.locator('main h1')).toBeVisible();

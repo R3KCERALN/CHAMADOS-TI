@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { teamOptions } from '@/lib/teams';
+import { teamOptionsForEdit } from '@/lib/teams';
 import { locationOptions } from '@/lib/organization-service';
 import { publicUserSelect } from '@/lib/auth-service';
 import { ActionForm, FieldError, Submit } from '@/components/form';
@@ -25,7 +25,7 @@ export default async function EditUserPage({ params }: { params: Promise<{ id: s
   ]);
   if (!user) notFound();
   const companies = await locationOptions(actor.id, false);
-  const teams = await teamOptions(db, actor.organizationId);
+  const teams = await teamOptionsForEdit(db, actor.organizationId, user.teamId);
   return (
     <div className="narrow">
       <Link className="back-link" href="/admin/usuarios">

@@ -4,7 +4,7 @@ import { requireUser } from '@/lib/auth';
 import { stockItemDetail } from '@/lib/stock-service';
 import { AppError } from '@/lib/errors';
 import { db } from '@/lib/db';
-import { teamOptions } from '@/lib/teams';
+import { teamOptionsForEdit } from '@/lib/teams';
 import { formatDate } from '@/lib/labels';
 import { formatQuantity, movementLabels } from '@/lib/stock-labels';
 import { ActionForm, Submit } from '@/components/form';
@@ -27,7 +27,7 @@ export default async function ItemPage({
     throw e;
   });
   const { item, keeper } = detail;
-  const teams = keeper ? await teamOptions(db, user.organizationId) : [];
+  const teams = keeper ? await teamOptionsForEdit(db, user.organizationId, item.teamId) : [];
   return (
     <>
       <div className="page-heading">

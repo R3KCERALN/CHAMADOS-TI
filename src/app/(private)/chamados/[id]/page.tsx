@@ -123,11 +123,11 @@ export default async function TicketPage({
       : [];
   const teamNames = new Map(teams.map((t) => [t.id, t.name]));
   // The principal or an ADMIN can send an unresolved ticket to the other (active) team.
+  const enabledKeys = enabledTeamKeys();
   const moveTargets =
     manage && ticket.status !== 'RESOLVIDO'
       ? teams.filter(
-          (t) =>
-            t.active && enabledTeamKeys().some((key) => key === t.key) && t.id !== ticket.teamId,
+          (t) => t.active && enabledKeys.some((key) => key === t.key) && t.id !== ticket.teamId,
         )
       : [];
   const isFleet = ticket.team.key === 'FROTA';

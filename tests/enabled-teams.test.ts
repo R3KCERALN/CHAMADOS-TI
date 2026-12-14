@@ -1,3 +1,4 @@
+import { Prisma } from '../src/generated/prisma/client';
 import { overview, teamReport, exportRows } from '../src/lib/analytics-service';
 import { createItem, stockOverview } from '../src/lib/stock-service';
 import { stockReport, stockExportRows } from '../src/lib/stock-analytics';
@@ -6,7 +7,13 @@ import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { db } from '../src/lib/db';
-import { fleetEnabled, teamOptions, requireTeam } from '../src/lib/teams';
+import {
+  enabledTeamFilterSql,
+  enabledTeamKeys,
+  fleetEnabled,
+  teamOptions,
+  requireTeam,
+} from '../src/lib/teams';
 import {
   createTicket,
   createUser,
@@ -274,4 +281,33 @@ test('helper de Frota acompanha a constante e ignora override em produção', ()
     fleetEnabled({ NODE_ENV: 'test', APP_ENV: 'production', ENABLED_TEAMS_OVERRIDE: 'FROTA' }),
     false,
   );
+});
+
+test('Vercel Production ignora override mesmo sem APP_ENV, e treino sem override mantém equipes ocultas', () => {
+  assert.deepEqual(
+    enabledTeamKeys({
+      NODE_ENV: 'test',
+      VERCEL_ENV: 'production',
+      ENABLED_TEAMS_OVERRIDE: 'TI,ELETRICA,FROTA,OBRAS',
+    }),
+    ['TI', 'ELETRICA'],
+  );
+  assert.equal(
+    fleetEnabled({ NODE_ENV: 'test', VERCEL_ENV: 'production', ENABLED_TEAMS_OVERRIDE: 'FROTA' }),
+    false,
+  );
+  assert.deepEqual(enabledTeamKeys({ NODE_ENV: 'test' }), ['TI', 'ELETRICA']);
+});
+test('fragmento SQL compartilhado usa as equipes habilitadas e override vazio fecha sem erro', async () => {
+  for (const [env, expected] of [
+    [{ NODE_ENV: 'test' }, false],
+    [{ NODE_ENV: 'test', ENABLED_TEAMS_OVERRIDE: 'FROTA' }, true],
+    [{ NODE_ENV: 'test', ENABLED_TEAMS_OVERRIDE: '' }, false],
+    [{ NODE_ENV: 'test', VERCEL_ENV: 'production', ENABLED_TEAMS_OVERRIDE: 'FROTA' }, false],
+  ] as const) {
+    const rows = await db.$queryRaw<{ allowed: boolean }[]>(
+      Prisma.sql`SELECT ${enabledTeamFilterSql(Prisma.sql`${fleet}`, env)} AS allowed`,
+    );
+    assert.equal(rows[0].allowed, expected);
+  }
 });

@@ -1,11 +1,17 @@
-import { createTicket, moveTicketTeam } from '../fleet-enabled';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdir } from 'node:fs/promises';
 import { stockFixture } from '../stock-fixtures';
 import { syntheticCnpj, teamId } from '../fixtures';
 import { db } from '../../src/lib/db';
-import { claimTicket, changeStatus, addComment, setSupport } from '../../src/lib/services';
+import {
+  createTicket,
+  moveTicketTeam,
+  claimTicket,
+  changeStatus,
+  addComment,
+  setSupport,
+} from '../../src/lib/services';
 
 let f: Awaited<ReturnType<typeof stockFixture>>;
 let ticketId: string;
@@ -47,7 +53,11 @@ test.beforeAll(async () => {
     note: 'Conexão recuperada e validada pela equipe.',
   });
   fleetId = (await create('Revisão enviada para a Frota, ainda sem veículo.')).id;
-  await moveTicketTeam(f.admin, fleetId, await teamId(f.organizationId, 'FROTA'));
+  // Existing Fleet data must render with Fleet disabled in the app project.
+  await db.ticket.update({
+    where: { id: fleetId },
+    data: { teamId: await teamId(f.organizationId, 'FROTA') },
+  });
   actionNewId = (await create('Chamado novo para a matriz de ações e permissões.')).id;
   await claimTicket(f.tech, actionNewId);
   await setSupport(f.tech, actionNewId, f.electrician, true);
@@ -248,6 +258,7 @@ test('ADMIN tem três abas; Frota sem veículo mantém aviso e formulário abert
   await login(page, f.admin);
   await page.goto(`/chamados/${fleetId}?aba=detalhes`);
   await expect(nav(page).getByRole('link')).toHaveCount(3);
+  await expect(page.locator('.ticket-context')).toContainText('Frota');
   await expect(page.getByText('Informe o veículo', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Salvar veículo', exact: true })).toBeVisible();
   await expect(

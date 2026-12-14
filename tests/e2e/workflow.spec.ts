@@ -150,8 +150,8 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await expect(page.getByLabel('Onde está o problema?')).toHaveCount(0);
   const teamGroup = page.getByRole('group', { name: 'Para qual equipe é o chamado?' });
   const teamRadios = teamGroup.getByRole('radio');
-  await expect(teamRadios).toHaveCount(4);
-  for (const [index, name] of ['TI', 'Elétrica', 'Frota', 'Obras'].entries()) {
+  await expect(teamRadios).toHaveCount(2);
+  for (const [index, name] of ['TI', 'Elétrica'].entries()) {
     await expect(teamRadios.nth(index)).toHaveAccessibleName(new RegExp(`^${name}`));
     await expect(teamRadios.nth(index)).not.toBeChecked();
   }

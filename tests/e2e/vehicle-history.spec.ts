@@ -85,3 +85,15 @@ test('histórico do veículo: GESTOR vê o número como texto, ADMIN tem link; T
     await expect(page.getByText('HIST01')).toHaveCount(0);
   }
 });
+
+// Kept from the general management smoke test: this route requires Fleet enabled.
+test('GESTOR: página de veículos fica disponível com Frota habilitada', async ({ page }) => {
+  await login(page, f.manager);
+  const path = '/gestor/veiculos';
+  await page.goto(path);
+  await expect(page.getByRole('heading', { name: 'Não encontramos este registro.' })).toHaveCount(
+    0,
+  );
+  await expect(page.locator('main h1')).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+});

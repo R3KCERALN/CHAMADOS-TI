@@ -1,7 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import { existsSync } from 'node:fs';
-const fleetSpecs =
-  /(?:veiculo-chamado|vehicles|vehicle-history|chamado-abas|abrir-chamado|workflow)\.spec\.ts/;
+const fleetSpecs = /(?:veiculo-chamado|vehicles|vehicle-history)\.spec\.ts/;
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -19,8 +18,6 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    // These existing navigation assertions run before app specs create stock alert badges.
-    { name: 'frota', testMatch: fleetSpecs, use: { baseURL: 'http://localhost:3102' } },
     {
       name: 'app',
       testIgnore: [/novidades\.spec\.ts/, fleetSpecs],
@@ -31,6 +28,7 @@ export default defineConfig({
       testMatch: /novidades\.spec\.ts/,
       use: { baseURL: 'http://localhost:3101' },
     },
+    { name: 'frota', testMatch: fleetSpecs, use: { baseURL: 'http://localhost:3102' } },
   ],
   webServer: [
     {

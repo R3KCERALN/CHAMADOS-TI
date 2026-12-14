@@ -1,13 +1,17 @@
 import { db } from './db';
 import { AppError } from './errors';
-import type { Prisma } from '@/generated/prisma/client';
+import { Prisma } from '@/generated/prisma/client';
 type Tx = Prisma.TransactionClient;
 export const TEAM_KEYS = ['TI', 'ELETRICA', 'FROTA', 'OBRAS'] as const;
 export type TeamKey = (typeof TEAM_KEYS)[number];
 // Frota/Obras ficam ocultas até o planejamento ser concluído; para ligar, acrescente a chave aqui.
 export const ENABLED_TEAM_KEYS: readonly TeamKey[] = ['TI', 'ELETRICA'];
 export function enabledTeamKeys(env: NodeJS.ProcessEnv = process.env): readonly TeamKey[] {
-  if (env.APP_ENV !== 'production' && env.ENABLED_TEAMS_OVERRIDE !== undefined) {
+  if (
+    env.APP_ENV !== 'production' &&
+    env.VERCEL_ENV !== 'production' &&
+    env.ENABLED_TEAMS_OVERRIDE !== undefined
+  ) {
     const override = env.ENABLED_TEAMS_OVERRIDE.split(',').map((key) => key.trim());
     return TEAM_KEYS.filter((key) => override.includes(key));
   }
@@ -52,4 +56,44 @@ export async function requireTeam(
   if (!team || !isTeamKey(team.key) || !enabledTeamKeys(env).includes(team.key))
     throw new AppError('Selecione a equipe.');
   return { id: team.id, key: team.key };
+}
+
+// Only the current server-read team may bypass enablement during an edit.
+export async function requireTeamForUpdate(
+  client: Tx,
+  organizationId: string,
+  teamId: string | null | undefined,
+  currentTeamId: string | null,
+) {
+  if (!teamId || teamId !== currentTeamId) return requireTeam(client, organizationId, teamId);
+  const team = await client.team.findFirst({
+    where: { id: teamId, organizationId, active: true },
+    select: { id: true, key: true },
+  });
+  if (!team || !isTeamKey(team.key)) throw new AppError('Selecione a equipe.');
+  return { id: team.id, key: team.key };
+}
+export async function teamOptionsForEdit(
+  client: Tx | typeof db,
+  organizationId: string,
+  currentTeamId: string | null,
+) {
+  const teams = await teamOptions(client, organizationId);
+  if (!currentTeamId || teams.some((team) => team.id === currentTeamId)) return teams;
+  const current = await client.team.findFirst({
+    where: { id: currentTeamId, organizationId, active: true },
+    select: { id: true, key: true, name: true },
+  });
+  if (current && isTeamKey(current.key)) {
+    teams.push({ ...current, key: current.key });
+    teams.sort((a, b) => TEAM_KEYS.indexOf(a.key) - TEAM_KEYS.indexOf(b.key));
+  }
+  return teams;
+}
+export function enabledTeamFilterSql(column: Prisma.Sql, env: NodeJS.ProcessEnv = process.env) {
+  const keys = enabledTeamKeys(env);
+  // An empty test override must match nothing, without calling Prisma.join([]).
+  if (!keys.length) return Prisma.sql`FALSE`;
+  return Prisma.sql`EXISTS (SELECT 1 FROM "Team" filter_team
+    WHERE filter_team.id=${column} AND filter_team.active AND filter_team.key IN (${Prisma.join([...keys])}))`;
 }

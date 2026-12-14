@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { stockFixture } from '../stock-fixtures';
@@ -106,4 +107,56 @@ test('filtros de equipes ocultam as desligadas e IDs forçados se comportam como
     expect(pdf.status()).toBe(200);
     expect((await pdf.body()).subarray(0, 4).toString()).toBe('%PDF');
   }
+});
+
+test('edição mantém apenas a equipe desligada atual do técnico e do item', async ({ page }) => {
+  await db.user.update({ where: { id: f.other }, data: { teamId: fleet } });
+  const item = await db.stockItem.create({
+    data: {
+      organizationId: f.organizationId,
+      teamId: fleet,
+      kind: 'MATERIAL',
+      unit: 'UNIDADE',
+      balance: 10,
+      name: `Item legado Frota ${randomUUID()}`,
+    },
+  });
+  await login(page, f.admin);
+  await page.goto(`/admin/usuarios/${f.other}`);
+  await expect(page.locator('select[name="teamId"] option:not([value=""])')).toHaveText([
+    'TI',
+    'Elétrica',
+    'Frota',
+  ]);
+  await expect(page.getByLabel('Equipe', { exact: true })).toHaveValue(fleet);
+  await page.getByLabel('Nome completo').fill('Técnico Frota editado');
+  await page.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Usuário atualizado');
+  await page.goto(`/admin/usuarios/${f.other}`);
+  await page.getByLabel('Situação do acesso').selectOption('false');
+  await page.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Usuário atualizado');
+  expect(await db.user.findUniqueOrThrow({ where: { id: f.other } })).toMatchObject({
+    teamId: fleet,
+    active: false,
+    name: 'Técnico Frota editado',
+  });
+  await page.goto(`/admin/usuarios/${f.tech}`);
+  await teamOptions(page, 'select[name="teamId"]');
+  await page.goto(`/estoque/itens/${item.id}`);
+  await expect(page.locator('select[name="teamId"] option:not([value=""])')).toHaveText([
+    'TI',
+    'Elétrica',
+    'Frota',
+  ]);
+  await expect(page.getByLabel('Equipe', { exact: true })).toHaveValue(fleet);
+  await page.getByLabel('Nome', { exact: true }).fill(`${item.name} editado`);
+  await page.getByRole('button', { name: 'Salvar cadastro', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Cadastro atualizado');
+  expect(await db.stockItem.findUniqueOrThrow({ where: { id: item.id } })).toMatchObject({
+    teamId: fleet,
+    name: `${item.name} editado`,
+  });
+  await page.goto('/estoque/itens/novo');
+  await teamOptions(page, 'select[name="teamId"]');
 });

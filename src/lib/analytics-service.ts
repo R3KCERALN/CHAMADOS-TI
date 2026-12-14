@@ -4,7 +4,7 @@ import { actor } from './services';
 import { analyticsFilters, metricsCTE, type AnalyticsFilters } from './analytics-query';
 import type { SearchParams } from './period';
 import { AppError } from './errors';
-import { enabledTeamKeys, teamOptions } from './teams';
+import { enabledTeamFilterSql, teamOptions } from './teams';
 export type TimeStats = { mean: number | null; median: number | null; count: number };
 export type Distribution = {
   id?: string;
@@ -176,8 +176,7 @@ export async function teamReport(actorId: string, input: SearchParams, now = new
       SELECT u.id,u.name,u.active,u.role FROM "User" u WHERE u."organizationId"=${viewer.organizationId} AND
       ((u.role='TI' AND u.active ${
         filters.team
-          ? Prisma.sql`AND u."teamId"=${filters.team} AND EXISTS (SELECT 1 FROM "Team" filter_team
-        WHERE filter_team.id=u."teamId" AND filter_team.active AND filter_team.key IN (${Prisma.join([...enabledTeamKeys(), ''])}))`
+          ? Prisma.sql`AND u."teamId"=${filters.team} AND ${enabledTeamFilterSql(Prisma.sql`u."teamId"`)}`
           : Prisma.empty
       }) OR EXISTS(SELECT 1 FROM principal_period r WHERE r.user_id=u.id)
         OR EXISTS(SELECT 1 FROM support_period s WHERE s.user_id=u.id)

@@ -6,7 +6,7 @@ import { actor } from './access';
 import { isRequesterRole } from './requester';
 import { resolveLocation, validateUserLocations } from './organization-service';
 import { AppError } from './errors';
-import { enabledTeamKeys, requireTeam } from './teams';
+import { enabledTeamKeys, requireTeam, requireTeamForUpdate } from './teams';
 import { hashPassword, passwordChangeThrottleKey, publicUserSelect } from './auth-service';
 import {
   userSchema,
@@ -125,7 +125,9 @@ export async function updateUser(actorId: string, userId: string, input: unknown
     )
       throw new AppError('Setor inválido.');
     const teamId =
-      data.role === 'TI' ? (await requireTeam(tx, admin.organizationId, data.teamId)).id : null;
+      data.role === 'TI'
+        ? (await requireTeamForUpdate(tx, admin.organizationId, data.teamId, before.teamId)).id
+        : null;
     if (teamId) {
       const open = await tx.ticket.count({
         where: { assigneeId: userId, status: { not: 'RESOLVIDO' }, teamId: { not: teamId } },
