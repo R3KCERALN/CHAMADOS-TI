@@ -1,3 +1,4 @@
+import { fleetEnabled } from '@/lib/teams';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
@@ -15,6 +16,7 @@ export default async function VehicleReportPage({
   searchParams: Promise<SearchParams>;
 }) {
   const user = await requireUser();
+  if (!fleetEnabled()) notFound();
   if (!['ADMIN', 'GESTOR'].includes(user.role)) notFound();
   const params = await searchParams;
   const [data, companies] = await Promise.all([

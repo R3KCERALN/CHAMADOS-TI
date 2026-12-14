@@ -5,7 +5,7 @@ import { stockFixture } from '../stock-fixtures';
 import { syntheticCnpj, teamId } from '../fixtures';
 import { db } from '../../src/lib/db';
 import { hashPassword } from '../../src/lib/auth-service';
-import { createTicket, moveTicketTeam } from '../../src/lib/services';
+import { createTicket, moveTicketTeam } from '../fleet-enabled';
 let f: Awaited<ReturnType<typeof stockFixture>>;
 let fleetTech: string;
 let fleetTeam: string;

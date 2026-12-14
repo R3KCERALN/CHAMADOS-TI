@@ -342,14 +342,14 @@ test('revisão HTTP do GESTOR é por usuário; demais gates 401/403 ficam preser
   expect(
     (
       await page.request.post('/api/estoque/uso-avulso', {
-        headers: { origin: 'http://localhost:3100' },
+        headers: { origin: new URL(page.url()).origin },
       })
     ).status(),
   ).toBe(403);
   expect(
     (
       await request.post('/api/estoque/uso-avulso', {
-        headers: { origin: 'http://localhost:3100' },
+        headers: { origin: new URL(page.url()).origin },
       })
     ).status(),
   ).toBe(401);

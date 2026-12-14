@@ -1,3 +1,4 @@
+import { createTicket, moveTicketTeam, saveVehicle } from './fleet-enabled';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -8,18 +9,10 @@ import { syntheticCnpj, teamId } from './fixtures';
 import {
   normalizeVehicleCode,
   vehicleLabel,
-  saveVehicle,
   vehicleOptions,
   adminVehicles,
 } from '../src/lib/vehicle-service';
-import {
-  createTicket,
-  claimTicket,
-  changeStatus,
-  moveTicketTeam,
-  getTicket,
-  setTicketVehicle,
-} from '../src/lib/services';
+import { claimTicket, changeStatus, getTicket, setTicketVehicle } from '../src/lib/services';
 import type { Role } from '../src/generated/prisma/client';
 const organizationId = APP_ORGANIZATION_ID;
 const token = () => randomBytes(6).toString('hex');

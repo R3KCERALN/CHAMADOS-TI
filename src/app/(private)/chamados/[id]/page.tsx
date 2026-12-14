@@ -1,3 +1,4 @@
+import { enabledTeamKeys } from '@/lib/teams';
 import { LIVE_POLL_MS } from '@/lib/config';
 import { TicketMaterials } from '@/components/stock/ticket-materials';
 import { LiveUpdates } from '@/components/live-updates';
@@ -117,14 +118,17 @@ export default async function TicketPage({
     tab !== 'detalhes'
       ? await db.team.findMany({
           where: { organizationId: user.organizationId },
-          select: { id: true, name: true, active: true },
+          select: { id: true, name: true, active: true, key: true },
         })
       : [];
   const teamNames = new Map(teams.map((t) => [t.id, t.name]));
   // The principal or an ADMIN can send an unresolved ticket to the other (active) team.
   const moveTargets =
     manage && ticket.status !== 'RESOLVIDO'
-      ? teams.filter((t) => t.active && t.id !== ticket.teamId)
+      ? teams.filter(
+          (t) =>
+            t.active && enabledTeamKeys().some((key) => key === t.key) && t.id !== ticket.teamId,
+        )
       : [];
   const isFleet = ticket.team.key === 'FROTA';
   const showVehicleNotice = !ticket.vehicle && ticket.status !== 'RESOLVIDO';

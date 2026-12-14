@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { db } from './db';
 import { AppError } from './errors';
-import { requireTeam } from './teams';
+import { enabledTeamKeys, requireTeam } from './teams';
 import { stockActor, type StockNeed } from './stock-access';
 import { canSee } from './services';
 import { queueStockAlertNotifications } from './stock-notifications';
@@ -774,7 +774,10 @@ export async function stockOverview(
   const base = { organizationId: user.organizationId, active: true };
   const where: Prisma.StockItemWhereInput = {
     ...base,
-    ...(input.team && { teamId: z.string().max(100).parse(input.team) }),
+    ...(input.team && {
+      teamId: z.string().max(100).parse(input.team),
+      team: { active: true, key: { in: [...enabledTeamKeys()] } },
+    }),
     ...(input.q && { name: { contains: z.string().max(100).parse(input.q), mode: 'insensitive' } }),
     ...(input.aba === 'acabando'
       ? { alerts: { some: { closedAt: null } } }

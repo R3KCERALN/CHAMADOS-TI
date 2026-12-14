@@ -1,6 +1,7 @@
 import { db } from './db';
 import { actor } from './access';
 import { AppError } from './errors';
+import { enabledTeamKeys } from './teams';
 import type { Prisma, Role } from '@/generated/prisma/client';
 type Tx = Prisma.TransactionClient;
 export type StockNeed = 'view' | 'operate' | 'keep' | 'review';
@@ -22,11 +23,13 @@ export async function stockActor(client: Tx | typeof db, actorId: string, need: 
 }
 export async function teamsWithoutStockKeeper(
   organizationId: string,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ id: string; name: string }[]> {
   return db.team.findMany({
     where: {
       organizationId,
       active: true,
+      key: { in: [...enabledTeamKeys(env)] },
       users: { none: { role: 'TI', active: true, stockKeeper: true } },
     },
     select: { id: true, name: true },

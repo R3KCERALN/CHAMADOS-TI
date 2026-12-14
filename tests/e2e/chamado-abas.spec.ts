@@ -1,17 +1,11 @@
+import { createTicket, moveTicketTeam } from '../fleet-enabled';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdir } from 'node:fs/promises';
 import { stockFixture } from '../stock-fixtures';
 import { syntheticCnpj, teamId } from '../fixtures';
 import { db } from '../../src/lib/db';
-import {
-  createTicket,
-  claimTicket,
-  changeStatus,
-  addComment,
-  moveTicketTeam,
-  setSupport,
-} from '../../src/lib/services';
+import { claimTicket, changeStatus, addComment, setSupport } from '../../src/lib/services';
 
 let f: Awaited<ReturnType<typeof stockFixture>>;
 let ticketId: string;
@@ -152,7 +146,7 @@ test('paginação conserva a aba normalizada e o outro contador; ação conserva
   const commentsNext = page
     .getByRole('navigation', { name: 'Paginação comentarios', exact: true })
     .getByRole('link', { name: 'Próxima' });
-  const commentsHref = new URL((await commentsNext.getAttribute('href'))!, 'http://localhost:3100');
+  const commentsHref = new URL((await commentsNext.getAttribute('href'))!, page.url());
   expect(Object.fromEntries(commentsHref.searchParams)).toMatchObject({
     aba: 'atendimento',
     eventos: '2',
@@ -165,7 +159,7 @@ test('paginação conserva a aba normalizada e o outro contador; ação conserva
   const eventsNext = page
     .getByRole('navigation', { name: 'Paginação eventos', exact: true })
     .getByRole('link', { name: 'Próxima' });
-  const eventsHref = new URL((await eventsNext.getAttribute('href'))!, 'http://localhost:3100');
+  const eventsHref = new URL((await eventsNext.getAttribute('href'))!, page.url());
   expect(Object.fromEntries(eventsHref.searchParams)).toMatchObject({
     aba: 'historico',
     comentarios: '2',

@@ -3,6 +3,7 @@ import { Prisma } from '@/generated/prisma/client';
 import { db } from './db';
 import { actor } from './access';
 import { AppError } from './errors';
+import { fleetEnabled } from './teams';
 import { param, type SearchParams } from './period';
 
 const PAGE_SIZE = 50;
@@ -25,9 +26,14 @@ const vehicleSchema = z.object({
   companyId: z.string().max(100).nullable().optional(),
   active: z.boolean().optional(),
 });
-export async function saveVehicle(actorId: string, input: unknown) {
+export async function saveVehicle(
+  actorId: string,
+  input: unknown,
+  env: NodeJS.ProcessEnv = process.env,
+) {
   const data = vehicleSchema.parse(input);
   const user = await actor(db, actorId, ['ADMIN']);
+  if (!fleetEnabled(env)) throw new AppError('Veículo indisponível.');
   if (
     data.companyId &&
     !(await db.company.findFirst({

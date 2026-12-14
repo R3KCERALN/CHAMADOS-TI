@@ -1,3 +1,4 @@
+import { fleetTestEnv } from './fleet-enabled';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
@@ -1052,7 +1053,8 @@ test('aviso de equipe sem responsável de estoque', async () => {
     primaryCompanyId: company.id,
     teamId: await teamId(org.id, 'TI'),
   });
-  const names = async () => (await teamsWithoutStockKeeper(org.id)).map((t) => t.name).sort();
+  const names = async () =>
+    (await teamsWithoutStockKeeper(org.id, fleetTestEnv)).map((t) => t.name).sort();
   assert.deepEqual(await names(), ['Elétrica', 'Frota', 'Obras', 'TI']);
   await service.updateUser(orgAdmin.id, orgTech.id, {
     name: orgTech.name,

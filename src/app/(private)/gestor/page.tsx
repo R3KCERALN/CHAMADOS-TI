@@ -1,3 +1,4 @@
+import { fleetEnabled } from '@/lib/teams';
 import Link from 'next/link';
 import { organizationLabels as labels } from '@/lib/organization-labels';
 import { notFound } from 'next/navigation';
@@ -69,9 +70,11 @@ export default async function ManagementPage({
       <Link className="button secondary" href="/gestor/estoque">
         Relatórios de estoque
       </Link>
-      <Link className="button secondary" href="/gestor/veiculos">
-        Veículos
-      </Link>
+      {fleetEnabled() && (
+        <Link className="button secondary" href="/gestor/veiculos">
+          Veículos
+        </Link>
+      )}
       <div className="page-heading">
         <div>
           <span className="eyebrow">GESTÃO · VISÃO GERAL</span>

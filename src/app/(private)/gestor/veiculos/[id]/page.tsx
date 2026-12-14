@@ -1,3 +1,4 @@
+import { fleetEnabled } from '@/lib/teams';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
@@ -18,6 +19,7 @@ export default async function VehicleHistoryPage({
   searchParams: Promise<SearchParams>;
 }) {
   const user = await requireUser();
+  if (!fleetEnabled()) notFound();
   if (!['ADMIN', 'GESTOR'].includes(user.role)) notFound();
   const { id } = await params;
   const query = await searchParams;

@@ -5,7 +5,7 @@ import { db } from '../src/lib/db';
 import { APP_ORGANIZATION_ID } from '../src/lib/config';
 import { hashPassword } from '../src/lib/auth-service';
 import { syntheticCnpj, teamId } from './fixtures';
-import { saveVehicle } from '../src/lib/vehicle-service';
+import { saveVehicle, fleetTestEnv } from './fleet-enabled';
 import {
   createTicket,
   claimTicket,
@@ -65,13 +65,18 @@ before(async () => {
 after(() => db.$disconnect());
 
 const portal = async (requester = employee, team: 'TI' | 'FROTA' = 'TI', extra = {}) =>
-  createTicket(requester, {
-    description: 'Chamado do portal.',
-    impact: 'BAIXO',
-    companyId,
-    teamId: await teamId(organizationId, team),
-    ...extra,
-  });
+  createTicket(
+    requester,
+    {
+      description: 'Chamado do portal.',
+      impact: 'BAIXO',
+      companyId,
+      teamId: await teamId(organizationId, team),
+      ...extra,
+    },
+    undefined,
+    team === 'FROTA' ? fleetTestEnv : process.env,
+  );
 // Opens a ticket, claims it and resolves it, all through the services.
 const resolved = async (requester = employee, resolver = tech) => {
   const ticket = await portal(requester);

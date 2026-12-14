@@ -172,14 +172,14 @@ export function MobileNavigation({ role, lowStock = 0 }: { role: Role; lowStock?
   );
 }
 
-export function AdminNavigation() {
+export function AdminNavigation({ showVehicles = false }: { showVehicles?: boolean }) {
   const pathname = usePathname();
   const items = [
     ['/admin/usuarios', 'Usuários'],
     ['/admin/filiais', labels.companies],
     ['/admin/unidades', labels.units],
     ['/admin/categorias', 'Categorias'],
-    ['/admin/veiculos', 'Veículos'],
+    ...(showVehicles ? [['/admin/veiculos', 'Veículos']] : []),
   ];
   return (
     <nav className="admin-section-nav" aria-label="Cadastros da administração">
