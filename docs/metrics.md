@@ -41,6 +41,8 @@ No panorama e CSV, técnico significa **responsável atual/final**. Chamados ape
 
 Assim, um chamado de agosto resolvido em setembro aparece nas resoluções de setembro, mas não na demanda criada em setembro. Um chamado de agosto ainda aberto continua no backlog mesmo filtrando “Hoje”. O filtro de status é atual: selecionar RESOLVIDO zera o backlog por definição. A interface identifica estes recortes para evitar confusão.
 
+O relatório modular (`/gestor/relatorios/pdf`) usa estas mesmas coortes: tempo para assumir pelos abertos no período; resolução pelos resolvidos no período; esperas recortadas ao período; pendências sem corte de período. Histórico insuficiente aparece como `—`, nunca como zero.
+
 ## Tempos
 
 ### Até primeira resposta
