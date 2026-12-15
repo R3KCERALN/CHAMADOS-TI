@@ -35,10 +35,12 @@
 ## Task 1: Catálogo de blocos e leitura dos parâmetros
 
 **Files:**
+
 - Create: `src/lib/report-blocks.ts`
 - Test: `tests/report-blocks.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `export const reportBlockKeys` — ordem fixa dos blocos: `'resumo' | 'tempos' | 'esperas' | 'chamados' | 'pendencias'`.
   - `export const reportSubOptionKeys` — `'descricao' | 'solucao' | 'complexidade' | 'datas' | 'explicacao' | 'listaPendentes'`, cada uma ligada a um bloco (`resumo` e `tempos` não têm subopções).
@@ -47,6 +49,7 @@
   - `export function parseReportRequest(input: SearchParams, now?: Date): ReportRequest` — lança `AppError` 400.
 
 **Regras de `parseReportRequest`:**
+
 - Usa `resolvePeriod(input, now)` (de `src/lib/period.ts`); o erro dele já é `AppError` 400.
 - `equipe`: string opcional de até 100 caracteres; vazio vira `null`. Não valida organização aqui (Task 2 faz).
 - Blocos: campo repetido `bloco` (um valor por caixa). Valor fora da lista → 400. Nenhum bloco → 400 "Marque pelo menos um bloco.".
@@ -57,6 +60,7 @@
 - [ ] **Step 1: Escrever os testes**
 
 Casos (em `tests/report-blocks.test.ts`, `node:test` + `assert/strict`, sem banco):
+
 - `parseReportRequest({ bloco: ['resumo','chamados'], opcao: ['descricao'] })` → blocos `['resumo','chamados']`, opções `['descricao']`, período `30dias`, `teamId` null.
 - Bloco `xpto` → `AppError` com status 400.
 - Sem bloco → 400.
@@ -90,10 +94,12 @@ git commit -m "feat(relatorios): catálogo de blocos e leitura dos parâmetros"
 ## Task 2: Consultas e montagem do modelo
 
 **Files:**
+
 - Create: `src/lib/report-service.ts`
 - Test: `tests/report-service.test.ts`
 
 **Interfaces:**
+
 - Consumes: `ReportRequest`, `parseReportRequest`, `reportBlockKeys` (Task 1); `managementAccess` (`analytics-service.ts`); `db` (`db.ts`); `formatDuration` não é usado aqui (a formatação é do renderizador).
 - Produces:
   - `export async function buildReportModel(actorId: string, input: SearchParams, now?: Date): Promise<ReportModel>` — chama `managementAccess`, depois `parseReportRequest`, depois valida `teamId` contra a organização (`db.team.findFirst({ where: { id, organizationId } })`; se não achar → `AppError('Equipe não encontrada.', 400)`), depois consulta só o que os blocos marcados pedem.
@@ -112,6 +118,7 @@ git commit -m "feat(relatorios): catálogo de blocos e leitura dos parâmetros"
   - Chaves de `teamKey`: `TI`, `ELETRICA`, `FROTA`, `OBRAS` (vem de `Team.key`).
 
 **Semântica das consultas** (referência de SQL: `gerar-relatorio.ts` no worktree `wreckfish`; reescrever com `Prisma.sql`, parâmetros e `organizationId`):
+
 - **Resolvidos (período):** `status='RESOLVIDO' AND resolvedAt ∈ [start, end)`. Área = `Team.name` atual; técnico = `assigneeId` (ou "Sem responsável"). Nota = `note` do último evento `toStatus='RESOLVIDO'`. Espera = soma das esperas do chamado (ver abaixo). Limite de 2.000 linhas por lista: se houver mais, `notices` ganha "Lista cortada em 2.000 chamados; use o CSV para o total.".
 - **Cards e resumo:** mesma coorte de resolvidos. `queue` = origem `PORTAL`; `quick` = `ATENDIMENTO_RAPIDO`.
 - **Tempo para assumir (`assume`):** coorte = chamados **abertos** no período (`createdAt ∈ [start, end)`), exceto `ATENDIMENTO_RAPIDO`; primeiro evento `ASSUMIDO` (`DISTINCT ON`), creditado a `coalesce(targetUserId, actorId)`; `mean`/`median` (`percentile_cont(0.5)`) do intervalo `ASSUMIDO.createdAt - Ticket.createdAt`, só valores não negativos; `n` = quantidade desses valores. Se `n = 0`, `mean` e `median` são `null`.
@@ -125,6 +132,7 @@ git commit -m "feat(relatorios): catálogo de blocos e leitura dos parâmetros"
 - [ ] **Step 1: Escrever os testes (com banco)**
 
 Em `tests/report-service.test.ts`, seguir o padrão de `tests/management.test.ts` (fixtures de `tests/fixtures.ts`: `teamId`, `syntheticCnpj`; `createTicket`, `claimTicket`, `changeStatus` de `services.ts`; `now` fixo). Casos obrigatórios (um `test` cada):
+
 - TI como ator → `AppError` status 403; FUNCIONARIO → 403.
 - Equipe de outra organização (criar uma `Organization` de teste) → 400 "Equipe não encontrada.".
 - Chamado de outra organização não aparece em `resolved`, `pending` nem `cards`.
@@ -158,10 +166,12 @@ git commit -m "feat(relatorios): consultas agregadas do relatório modular"
 ## Task 3: Renderizador PDF
 
 **Files:**
+
 - Create: `src/lib/report-pdf.ts`
 - Test: `tests/report-pdf.test.ts`
 
 **Interfaces:**
+
 - Consumes: `ReportModel` (Task 2), `pdfText` de `src/lib/pdf-report.ts` (não alterar o arquivo).
 - Produces: `export async function renderModularReportPdf(model: ReportModel): Promise<Buffer>`.
 
@@ -170,6 +180,7 @@ git commit -m "feat(relatorios): consultas agregadas do relatório modular"
 - [ ] **Step 1: Escrever os testes**
 
 Em `tests/report-pdf.test.ts` (sem banco), com um `ReportModel` montado à mão:
+
 - Retorna Buffer que começa com `%PDF`.
 - Texto com emoji (`'Impressora 🖨️ parada'`) não lança e gera PDF.
 - Lista com 2.001 linhas: `notices` já vem com o aviso; o PDF gera sem erro.
@@ -200,9 +211,11 @@ git commit -m "feat(relatorios): renderizador PDF do relatório modular"
 ## Task 4: Rota de download
 
 **Files:**
+
 - Create: `src/app/gestor/relatorios/pdf/route.ts`
 
 **Interfaces:**
+
 - Consumes: `buildReportModel` (Task 2), `renderModularReportPdf` (Task 3), `getSessionUser`, `SESSION_COOKIE`, `AppError` (como `src/app/gestor/relatorio/route.ts`).
 - Produces: `GET /gestor/relatorios/pdf` → `application/pdf`.
 
@@ -230,15 +243,18 @@ git commit -m "feat(relatorios): rota GET do PDF modular"
 ## Task 5: Página de emissão e entrada no menu
 
 **Files:**
+
 - Create: `src/app/(private)/gestor/relatorios/page.tsx`
 - Create: `src/components/management/report-form.tsx`
 - Modify: `src/components/navigation.tsx` (adicionar item "Relatórios" para GESTOR e ADMIN, logo depois de "Indicadores")
 
 **Interfaces:**
+
 - Consumes: `reportCatalog`, `reportBlockKeys` (Task 1); `teamOptions` de `src/lib/teams.ts` (para a lista de equipes; ele filtra as habilitadas, o que é aceitável para emissão), `requireUser`.
 - Produces: `ReportForm` (Server Component, sem JS) — `<form method="get" action="/gestor/relatorios/pdf">`.
 
 **Página:**
+
 - `requireUser()`; `notFound()` se o papel não for GESTOR ou ADMIN.
 - Título "Relatórios", eyebrow "GESTÃO · RELATÓRIOS", subtítulo "Escolha as informações e o período. O PDF sai com o mesmo visual do modelo."
 - Seção **Período**: radios `periodo` com as opções de `periodLabels`; `inicio`/`fim` como `input type="date"` (aparecem sempre, com rótulo "Se escolher Personalizado").
@@ -277,6 +293,7 @@ git commit -m "feat(relatorios): página de emissão e item no menu"
 ## Task 6: Regra de permissão e documentação
 
 **Files:**
+
 - Modify: `AGENTS.md` (duas passagens: "Segurança e permissões", que diz "GESTOR não acessa detalhe operacional", e "Equipes", que diz "GESTOR continua sem detalhe operacional")
 - Modify: `docs/metrics.md` (seção "Fontes e instante de consulta" não muda; acrescentar, em "Transferências e equipe", uma linha: relatório modular tem mesma regra de coorte)
 - Modify: `docs/superpowers/specs/2026-12-15-relatorios-modulares-design.md` (status "implementado" e link para este plano)

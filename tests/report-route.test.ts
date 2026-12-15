@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module';
 import { db } from '../src/lib/db';
 import { APP_ORGANIZATION_ID } from '../src/lib/config';
 import { hashPassword, login } from '../src/lib/auth-service';
-import { syntheticCnpj, teamId } from './fixtures';
+import { teamId } from './fixtures';
 
 // A rota lê a sessão de cookies() do Next. O stub troca só essa leitura; sessão e banco são reais.
 const request = { cookie: '' };
@@ -32,7 +32,7 @@ const id = () => randomBytes(6).toString('hex');
 const password = process.env.TEST_PASSWORD!;
 const sessions: Record<string, string> = {};
 
-let departmentId: string, companyId: string;
+let departmentId: string;
 
 const makeUser = async (role: 'GESTOR' | 'TI') => {
   const username = `rota.${id()}`;
@@ -64,11 +64,6 @@ before(async () => {
   assert.match(new URL(process.env.DATABASE_URL!).pathname, /^\/central_test_/);
   departmentId = (await db.department.create({ data: { organizationId, name: `Rota ${id()}` } }))
     .id;
-  companyId = (
-    await db.company.create({
-      data: { organizationId, displayName: `Local ${id()}`, cnpj: syntheticCnpj() },
-    })
-  ).id;
   await makeUser('GESTOR');
   await makeUser('TI');
 });
