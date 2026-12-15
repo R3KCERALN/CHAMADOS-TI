@@ -125,7 +125,9 @@ test('solicitante envia foto no comentário e abre a imagem em nova aba', async 
     buffer: png,
   });
   await page.getByRole('button', { name: 'Enviar comentário', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Comentário enviado.' })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Atualização registrada.' }),
+  ).toBeVisible();
   const comment = page.locator('.comment').filter({ hasText: content });
   const thumbnail = comment.getByAltText(photoAlt(ticket.number), { exact: true });
   await loadedPhoto(thumbnail);
