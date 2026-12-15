@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { locationOptions } from '@/lib/organization-service';
-import { teamOptions } from '@/lib/teams';
+import { fleetEnabled, teamOptions } from '@/lib/teams';
 import { vehicleOptions, vehicleLabel } from '@/lib/vehicle-service';
 import { db } from '@/lib/db';
 import { LocationFields } from '@/components/location-fields';
@@ -12,7 +12,7 @@ export default async function NewTicketPage() {
   const [companies, teams, vehicles] = await Promise.all([
     locationOptions(user.id),
     teamOptions(db, user.organizationId),
-    vehicleOptions(user.id),
+    fleetEnabled() ? vehicleOptions(user.id) : [],
   ]);
   return (
     <div className="narrow">

@@ -1,3 +1,4 @@
+import { createTicket as fleetCreateTicket } from './fleet-enabled';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -179,10 +180,10 @@ test('GESTOR can open Fleet only with an active organization vehicle', async () 
   );
   for (const vehicleId of [undefined, inactiveVehicle, foreignVehicle])
     await assert.rejects(
-      service.createTicket(manager, { ...input(), teamId: fleetTeam, vehicleId }),
+      fleetCreateTicket(manager, { ...input(), teamId: fleetTeam, vehicleId }),
       failure(400),
     );
-  const ticket = await service.createTicket(manager, {
+  const ticket = await fleetCreateTicket(manager, {
     ...input(),
     teamId: fleetTeam,
     vehicleId: vehicle,
@@ -190,7 +191,7 @@ test('GESTOR can open Fleet only with an active organization vehicle', async () 
   assert.equal(ticket.vehicleId, vehicle);
   assert.equal(ticket.teamId, fleetTeam);
   await assert.rejects(
-    service.createTicket(manager, { ...input(), vehicleId: vehicle }),
+    fleetCreateTicket(manager, { ...input(), vehicleId: vehicle }),
     failure(400),
   );
 });

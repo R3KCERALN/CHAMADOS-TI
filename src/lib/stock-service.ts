@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { db } from './db';
 import { AppError } from './errors';
-import { requireTeam } from './teams';
+import { enabledTeamKeys, requireTeam, requireTeamForUpdate } from './teams';
 import { stockActor, type StockNeed } from './stock-access';
 import { canSee } from './services';
 import { queueStockAlertNotifications } from './stock-notifications';
@@ -199,9 +199,17 @@ type ItemInput = {
   unit?: string | null;
   minimum?: string | null;
 };
-async function itemFields(tx: Tx, organizationId: string, kind: StockItemKind, input: ItemInput) {
+async function itemFields(
+  tx: Tx,
+  organizationId: string,
+  kind: StockItemKind,
+  input: ItemInput,
+  currentTeamId?: string,
+) {
   const name = boundedText(input.name, 2, 80, 'Informe um nome de 2 a 80 caracteres.');
-  const team = await requireTeam(tx, organizationId, input.teamId);
+  const team = currentTeamId
+    ? await requireTeamForUpdate(tx, organizationId, input.teamId, currentTeamId)
+    : await requireTeam(tx, organizationId, input.teamId);
   if (kind === 'FERRAMENTA') return { name, teamId: team.id, unit: null, minimum: null };
   const unit = Object.values(StockUnit).find((u) => u === input.unit);
   if (!unit) throw new AppError('Selecione a unidade.');
@@ -307,7 +315,7 @@ export async function updateItem(actorId: string, itemId: string, input: ItemInp
     .$transaction(async (tx) => {
       const user = await stockActor(tx, actorId, 'keep');
       const item = await lockItem(tx, itemId, user.organizationId);
-      const next = await itemFields(tx, user.organizationId, item.kind, input);
+      const next = await itemFields(tx, user.organizationId, item.kind, input, item.teamId);
       if (
         next.unit !== item.unit &&
         (await tx.stockMovement.findFirst({ where: { itemId: item.id }, select: { id: true } }))
@@ -774,7 +782,10 @@ export async function stockOverview(
   const base = { organizationId: user.organizationId, active: true };
   const where: Prisma.StockItemWhereInput = {
     ...base,
-    ...(input.team && { teamId: z.string().max(100).parse(input.team) }),
+    ...(input.team && {
+      teamId: z.string().max(100).parse(input.team),
+      team: { active: true, key: { in: [...enabledTeamKeys()] } },
+    }),
     ...(input.q && { name: { contains: z.string().max(100).parse(input.q), mode: 'insensitive' } }),
     ...(input.aba === 'acabando'
       ? { alerts: { some: { closedAt: null } } }

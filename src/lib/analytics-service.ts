@@ -4,6 +4,7 @@ import { actor } from './services';
 import { analyticsFilters, metricsCTE, type AnalyticsFilters } from './analytics-query';
 import type { SearchParams } from './period';
 import { AppError } from './errors';
+import { enabledTeamFilterSql, teamOptions } from './teams';
 export type TimeStats = { mean: number | null; median: number | null; count: number };
 export type Distribution = {
   id?: string;
@@ -97,11 +98,7 @@ export async function analyticsOptions(actorId: string) {
         units: { orderBy: { name: 'asc' }, select: { id: true, name: true, active: true } },
       },
     }),
-    db.team.findMany({
-      where: { organizationId: viewer.organizationId },
-      orderBy: { name: 'asc' },
-      select: { id: true, name: true },
-    }),
+    teamOptions(db, viewer.organizationId),
   ]);
   return { departments, categories, technicians, companies, teams };
 }
@@ -177,7 +174,11 @@ export async function teamReport(actorId: string, input: SearchParams, now = new
   >(Prisma.sql`${metricsCTE(filters, viewer.organizationId, true)},
     eligible AS (
       SELECT u.id,u.name,u.active,u.role FROM "User" u WHERE u."organizationId"=${viewer.organizationId} AND
-      ((u.role='TI' AND u.active ${filters.team ? Prisma.sql`AND u."teamId"=${filters.team}` : Prisma.empty}) OR EXISTS(SELECT 1 FROM principal_period r WHERE r.user_id=u.id)
+      ((u.role='TI' AND u.active ${
+        filters.team
+          ? Prisma.sql`AND u."teamId"=${filters.team} AND ${enabledTeamFilterSql(Prisma.sql`u."teamId"`)}`
+          : Prisma.empty
+      }) OR EXISTS(SELECT 1 FROM principal_period r WHERE r.user_id=u.id)
         OR EXISTS(SELECT 1 FROM support_period s WHERE s.user_id=u.id)
         OR EXISTS(SELECT 1 FROM m WHERE m."assigneeId"=u.id AND (m.resolved_period OR m.status<>'RESOLVIDO')))
       ${filters.technician ? Prisma.sql`AND u.id=${filters.technician}` : Prisma.empty}

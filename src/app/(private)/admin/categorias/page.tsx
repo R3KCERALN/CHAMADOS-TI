@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { teamOptions } from '@/lib/teams';
+import { TEAM_KEYS, teamOptions } from '@/lib/teams';
 import { ActionForm, FieldError, Submit } from '@/components/form';
 import { categoryAction } from '@/app/actions';
 import { Pagination } from '@/components/pagination';
@@ -20,12 +20,18 @@ export default async function CategoriesPage({
     db.category.findMany({
       where: { organizationId: user.organizationId },
       orderBy: { name: 'asc' },
+      include: { team: true },
     }),
   ]);
-  // Canonical team order (TI, Elétrica, Frota, Obras) comes from teamOptions, then name asc inside
-  // each team (stable sort over the name-ordered rows). Few categories exist, so paging happens here.
-  const teamRank = new Map(teams.map((team, index) => [team.id, index]));
-  const rank = (teamId: string) => teamRank.get(teamId) ?? teams.length;
+  // Existing categories retain their team label even when that team cannot receive new ones.
+  const displayTeams = [
+    ...new Map([...teams, ...allCategories.map((c) => c.team)].map((t) => [t.id, t])).values(),
+  ].sort(
+    (a, b) =>
+      TEAM_KEYS.findIndex((key) => key === a.key) - TEAM_KEYS.findIndex((key) => key === b.key),
+  );
+  const teamRank = new Map(displayTeams.map((team, index) => [team.id, index]));
+  const rank = (teamId: string) => teamRank.get(teamId) ?? displayTeams.length;
   const total = allCategories.length;
   const categories = [...allCategories]
     .sort((a, b) => rank(a.teamId) - rank(b.teamId))
@@ -71,7 +77,7 @@ export default async function CategoriesPage({
           <Submit>Criar categoria</Submit>
         </ActionForm>
       </section>
-      {teams.map((team) => {
+      {displayTeams.map((team) => {
         const items = categories.filter((c) => c.teamId === team.id);
         if (!items.length) return null;
         return (

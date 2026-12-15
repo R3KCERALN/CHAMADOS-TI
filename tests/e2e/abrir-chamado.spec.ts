@@ -138,7 +138,9 @@ async function requesterDetail(page: Page) {
 async function createFromForm(page: Page, role: 'admin' | 'manager') {
   await expect(page.getByRole('heading', { name: 'Abrir chamado', exact: true })).toBeVisible();
   const teams = page.locator('input[name="teamId"]');
-  await expect(teams).toHaveCount(4);
+  await expect(teams).toHaveCount(2);
+  for (const [index, name] of ['TI', 'Elétrica'].entries())
+    await expect(teams.nth(index)).toHaveAccessibleName(new RegExp(`^${name}`));
   await expect(page.locator('input[name="teamId"]:checked')).toHaveCount(0);
   for (const input of await teams.all()) await expect(input).toHaveAttribute('required', '');
   await page.getByLabel('Onde está o problema?', { exact: true }).selectOption(companyId);
@@ -220,11 +222,11 @@ test('GESTOR: menu, abertura comum em filial sem vínculo e lista só dos própr
   await expect(page.getByRole('heading', { name: 'Meus chamados', exact: true })).toBeVisible();
   await expect(page.locator('.desktop-nav').getByRole('link')).toHaveText([
     'Meus chamados',
-    'Abrir chamado',
     'Estoque',
     'Indicadores',
   ]);
   await expect(page.locator('.quick-sidebar').filter({ hasText: 'Abrir chamado' })).toBeVisible();
+  await expect(page.locator('.desktop-nav .quick-sidebar')).toHaveCount(0);
   await expect(page.locator('.queue-filter-bar, nav[aria-label="Filtrar chamados"]')).toHaveCount(
     0,
   );
@@ -307,7 +309,7 @@ test('GESTOR: início e gestão preservados; atendimento rápido continua bloque
 }) => {
   await login(page, 'manager', '/');
   await expect(page).toHaveURL(/\/gestor$/);
-  for (const path of ['/gestor', '/gestor/chamados', '/gestor/veiculos']) {
+  for (const path of ['/gestor', '/gestor/chamados']) {
     await page.goto(path);
     await expect(missing(page)).toHaveCount(0);
     await expect(page.locator('main h1')).toBeVisible();
@@ -342,14 +344,14 @@ test('revisão HTTP do GESTOR é por usuário; demais gates 401/403 ficam preser
   expect(
     (
       await page.request.post('/api/estoque/uso-avulso', {
-        headers: { origin: 'http://localhost:3100' },
+        headers: { origin: new URL(page.url()).origin },
       })
     ).status(),
   ).toBe(403);
   expect(
     (
       await request.post('/api/estoque/uso-avulso', {
-        headers: { origin: 'http://localhost:3100' },
+        headers: { origin: new URL(page.url()).origin },
       })
     ).status(),
   ).toBe(401);
@@ -416,7 +418,7 @@ for (const width of [390, 1440]) {
       for (const [screen, path] of screens) {
         await page.goto(path);
         await expect(page.locator('main h1')).toBeVisible();
-        if (role === 'manager') {
+        if (role === 'manager' && width === 390) {
           const active = page
             .locator(width === 390 ? '.mobile-nav' : '.desktop-nav')
             .locator('[aria-current="page"]');
@@ -425,6 +427,29 @@ for (const width of [390, 1440]) {
             'href',
             screen === 'formulario' ? '/chamados/novo' : '/chamados',
           );
+        }
+        if (role === 'manager' && width === 1440) {
+          const active = page.locator('.desktop-nav [aria-current]');
+          const quick = page.locator('.quick-sidebar[href="/chamados/novo"]');
+          await expect(quick).toBeVisible();
+          await expect(page.locator('.desktop-nav .quick-sidebar')).toHaveCount(0);
+          if (screen === 'formulario') {
+            await expect(active).toHaveCount(0);
+            await expect(quick).toHaveAttribute('aria-current', 'page');
+            await expect(quick).toHaveClass(/active/);
+          } else {
+            await expect(active).toHaveCount(1);
+            await expect(active).toHaveAttribute('href', '/chamados');
+            await expect(active).toHaveAttribute('aria-current', 'page');
+            await expect(quick).not.toHaveAttribute('aria-current');
+            if (screen === 'meus-menu') {
+              const linkBox = await active.boundingBox();
+              const quickBox = await quick.boundingBox();
+              expect(linkBox).not.toBeNull();
+              expect(quickBox).not.toBeNull();
+              expect(quickBox!.y).toBeGreaterThanOrEqual(linkBox!.y + linkBox!.height + 8);
+            }
+          }
         }
         if (role === 'admin') {
           const entry = page.locator(screen === 'inicio' ? '.hero' : '.page-heading');

@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, Zap } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { locationOptions } from '@/lib/organization-service';
-import { teamOptions } from '@/lib/teams';
+import { fleetEnabled, teamOptions } from '@/lib/teams';
 import { vehicleOptions, vehicleLabel } from '@/lib/vehicle-service';
 import { db } from '@/lib/db';
 import { TicketForm } from '@/components/ticket-form';
@@ -14,7 +14,7 @@ export default async function QuickPage() {
   const [companies, teams, vehicles, ownTeam] = await Promise.all([
     locationOptions(user.id),
     user.role === 'ADMIN' ? teamOptions(db, user.organizationId) : [],
-    vehicleOptions(user.id),
+    fleetEnabled() ? vehicleOptions(user.id) : [],
     // O técnico atende pela própria equipe; se for a Frota, o veículo é obrigatório.
     user.role === 'TI' && user.teamId
       ? db.team.findFirst({

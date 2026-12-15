@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import { existsSync } from 'node:fs';
+const fleetSpecs = /(?:veiculo-chamado|vehicles|vehicle-history)\.spec\.ts/;
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -19,7 +20,7 @@ export default defineConfig({
   projects: [
     {
       name: 'app',
-      testIgnore: /novidades\.spec\.ts/,
+      testIgnore: [/novidades\.spec\.ts/, fleetSpecs],
       use: { baseURL: 'http://localhost:3100' },
     },
     {
@@ -27,8 +28,21 @@ export default defineConfig({
       testMatch: /novidades\.spec\.ts/,
       use: { baseURL: 'http://localhost:3101' },
     },
+    { name: 'frota', testMatch: fleetSpecs, use: { baseURL: 'http://localhost:3102' } },
   ],
   webServer: [
+    {
+      command: 'npm run start -- --port 3102',
+      url: 'http://localhost:3102/login',
+      reuseExistingServer: false,
+      timeout: 60000,
+      env: {
+        APP_URL: 'http://localhost:3102',
+        COOKIE_SECURE: 'false',
+        RELEASE_NOTES_DISABLED: 'true',
+        ENABLED_TEAMS_OVERRIDE: 'TI,ELETRICA,FROTA,OBRAS',
+      },
+    },
     {
       command: 'npm run start -- --port 3100',
       url: 'http://localhost:3100/login',

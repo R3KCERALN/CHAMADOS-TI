@@ -1,5 +1,6 @@
 import { Prisma } from '@/generated/prisma/client';
 import { z } from 'zod';
+import { enabledTeamFilterSql } from './teams';
 import { resolvePeriod, type SearchParams, param } from './period';
 export function analyticsFilters(input: SearchParams, now = new Date()) {
   const period = resolvePeriod(input, now);
@@ -49,7 +50,10 @@ export function metricsCTE(
       f.unit === 'none' ? Prisma.sql`t."unitId" IS NULL` : Prisma.sql`t."unitId"=${f.unit}`,
     );
   if (f.department) conditions.push(Prisma.sql`t."departmentId" = ${f.department}`);
-  if (f.team) conditions.push(Prisma.sql`t."teamId" = ${f.team}`);
+  if (f.team)
+    conditions.push(
+      Prisma.sql`t."teamId" = ${f.team} AND ${enabledTeamFilterSql(Prisma.sql`t."teamId"`)}`,
+    );
   if (f.technician && !team) conditions.push(Prisma.sql`t."assigneeId" = ${f.technician}`);
   if (f.category)
     conditions.push(

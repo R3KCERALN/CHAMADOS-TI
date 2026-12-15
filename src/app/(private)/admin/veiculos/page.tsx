@@ -1,3 +1,4 @@
+import { fleetEnabled } from '@/lib/teams';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
@@ -83,6 +84,7 @@ export default async function VehiclesPage({
   searchParams: Promise<SearchParams>;
 }) {
   const user = await requireUser();
+  if (!fleetEnabled()) notFound();
   if (user.role !== 'ADMIN') notFound();
   const params = await searchParams;
   const [{ rows, page, total }, activeCompanies] = await Promise.all([

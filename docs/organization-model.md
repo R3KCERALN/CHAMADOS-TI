@@ -44,6 +44,8 @@ Não há exclusão física na interface. Desativar Company/Unit mantém referên
 
 ## Equipes
 
+Frota e Obras estão desligadas no código (`ENABLED_TEAM_KEYS`) até o planejamento ser concluído.
+
 `Team` é uma tabela por organização (`organizationId`, `key` TI, ELETRICA, FROTA ou OBRAS, `name`, `active`), única por organização e chave. O trigger `Organization_create_teams` (função `create_organization_teams`) cria as equipes “TI”, “Elétrica”, “Frota” e “Obras” em **toda** Organization inserida; as migrations `202611100001_teams` (TI e Elétrica) e `202611180001_frota_obras_teams` (Frota e Obras) também as criam para as organizações existentes. Não há cadastro de equipes na interface.
 
 - `User.teamId`: obrigatório para o perfil `TI` (exibido como “Técnico”), nulo para ADMIN, GESTOR e FUNCIONARIO.

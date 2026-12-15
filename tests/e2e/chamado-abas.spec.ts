@@ -6,10 +6,10 @@ import { syntheticCnpj, teamId } from '../fixtures';
 import { db } from '../../src/lib/db';
 import {
   createTicket,
+  moveTicketTeam,
   claimTicket,
   changeStatus,
   addComment,
-  moveTicketTeam,
   setSupport,
 } from '../../src/lib/services';
 
@@ -53,7 +53,11 @@ test.beforeAll(async () => {
     note: 'Conexão recuperada e validada pela equipe.',
   });
   fleetId = (await create('Revisão enviada para a Frota, ainda sem veículo.')).id;
-  await moveTicketTeam(f.admin, fleetId, await teamId(f.organizationId, 'FROTA'));
+  // Existing Fleet data must render with Fleet disabled in the app project.
+  await db.ticket.update({
+    where: { id: fleetId },
+    data: { teamId: await teamId(f.organizationId, 'FROTA') },
+  });
   actionNewId = (await create('Chamado novo para a matriz de ações e permissões.')).id;
   await claimTicket(f.tech, actionNewId);
   await setSupport(f.tech, actionNewId, f.electrician, true);
@@ -152,7 +156,7 @@ test('paginação conserva a aba normalizada e o outro contador; ação conserva
   const commentsNext = page
     .getByRole('navigation', { name: 'Paginação comentarios', exact: true })
     .getByRole('link', { name: 'Próxima' });
-  const commentsHref = new URL((await commentsNext.getAttribute('href'))!, 'http://localhost:3100');
+  const commentsHref = new URL((await commentsNext.getAttribute('href'))!, page.url());
   expect(Object.fromEntries(commentsHref.searchParams)).toMatchObject({
     aba: 'atendimento',
     eventos: '2',
@@ -165,7 +169,7 @@ test('paginação conserva a aba normalizada e o outro contador; ação conserva
   const eventsNext = page
     .getByRole('navigation', { name: 'Paginação eventos', exact: true })
     .getByRole('link', { name: 'Próxima' });
-  const eventsHref = new URL((await eventsNext.getAttribute('href'))!, 'http://localhost:3100');
+  const eventsHref = new URL((await eventsNext.getAttribute('href'))!, page.url());
   expect(Object.fromEntries(eventsHref.searchParams)).toMatchObject({
     aba: 'historico',
     comentarios: '2',
@@ -254,6 +258,7 @@ test('ADMIN tem três abas; Frota sem veículo mantém aviso e formulário abert
   await login(page, f.admin);
   await page.goto(`/chamados/${fleetId}?aba=detalhes`);
   await expect(nav(page).getByRole('link')).toHaveCount(3);
+  await expect(page.locator('.ticket-context')).toContainText('Frota');
   await expect(page.getByText('Informe o veículo', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Salvar veículo', exact: true })).toBeVisible();
   await expect(

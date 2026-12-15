@@ -6,7 +6,7 @@ import { actor } from './access';
 import { isRequesterRole } from './requester';
 import { resolveLocation, validateUserLocations } from './organization-service';
 import { AppError } from './errors';
-import { requireTeam } from './teams';
+import { enabledTeamKeys, requireTeam, requireTeamForUpdate } from './teams';
 import { hashPassword, passwordChangeThrottleKey, publicUserSelect } from './auth-service';
 import {
   userSchema,
@@ -125,7 +125,9 @@ export async function updateUser(actorId: string, userId: string, input: unknown
     )
       throw new AppError('Setor inválido.');
     const teamId =
-      data.role === 'TI' ? (await requireTeam(tx, admin.organizationId, data.teamId)).id : null;
+      data.role === 'TI'
+        ? (await requireTeamForUpdate(tx, admin.organizationId, data.teamId, before.teamId)).id
+        : null;
     if (teamId) {
       const open = await tx.ticket.count({
         where: { assigneeId: userId, status: { not: 'RESOLVIDO' }, teamId: { not: teamId } },
@@ -239,7 +241,12 @@ async function requireActiveVehicle(tx: Tx, organizationId: string, vehicleId: s
   if (!vehicle) throw new AppError('Selecione um veículo ativo.');
   return vehicle.id;
 }
-export async function createTicket(actorId: string, input: unknown, requesterId?: string) {
+export async function createTicket(
+  actorId: string,
+  input: unknown,
+  requesterId?: string,
+  env: NodeJS.ProcessEnv = process.env,
+) {
   const data = ticketSchema.parse(input);
   return db.$transaction(async (tx) => {
     const quick = !!requesterId || !!data.quick || !!data.requesterName;
@@ -271,8 +278,8 @@ export async function createTicket(actorId: string, input: unknown, requesterId?
     );
     const team =
       quick && user.role === 'TI'
-        ? await requireTeam(tx, user.organizationId, user.teamId)
-        : await requireTeam(tx, user.organizationId, data.teamId);
+        ? await requireTeam(tx, user.organizationId, user.teamId, env)
+        : await requireTeam(tx, user.organizationId, data.teamId, env);
     let vehicleId: string | null = null;
     if (team.key === 'FROTA') {
       if (!data.vehicleId) throw new AppError('Selecione o veículo.');
@@ -449,7 +456,10 @@ export async function listTickets(
     if (fields.categoryId)
       where.categoryId = fields.categoryId === 'none' ? null : fields.categoryId;
     if (fields.departmentId) where.departmentId = fields.departmentId;
-    if (fields.teamId && user.role === 'ADMIN') where.teamId = fields.teamId;
+    if (fields.teamId && user.role === 'ADMIN') {
+      where.teamId = fields.teamId;
+      where.team = { active: true, key: { in: [...enabledTeamKeys()] } };
+    }
     if (fields.impact) where.impact = fields.impact;
     if (fields.complexity)
       where.complexity = fields.complexity === 'none' ? null : fields.complexity;
@@ -820,13 +830,14 @@ export async function moveTicketTeam(
   actorId: string,
   ticketId: string,
   teamId: string,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
   return db.$transaction(async (tx) => {
     const user = await actor(tx, actorId, techRoles);
     const ticket = await lockedTicket(tx, ticketId, user.organizationId);
     visible(user, ticket);
     manages(user.role, user.id, ticket);
-    const team = await requireTeam(tx, user.organizationId, teamId);
+    const team = await requireTeam(tx, user.organizationId, teamId, env);
     if (team.id === ticket.teamId) throw new AppError('Este chamado já é desta equipe.', 409);
     if (ticket.status === 'RESOLVIDO')
       throw new AppError('Chamado resolvido não pode mudar de equipe.', 409);

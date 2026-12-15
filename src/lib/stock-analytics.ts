@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Prisma } from '@/generated/prisma/client';
 import { db } from './db';
 import { stockActor } from './stock-access';
+import { enabledTeamFilterSql } from './teams';
 import { resolvePeriod, type SearchParams } from './period';
 import type { ReviewState } from './stock-review';
 export function stockFilters(input: SearchParams, now = new Date()) {
@@ -16,8 +17,16 @@ export function stockFilters(input: SearchParams, now = new Date()) {
 }
 function movementWhere(organizationId: string, f: ReturnType<typeof stockFilters>) {
   return Prisma.sql`m."organizationId"=${organizationId} AND m."createdAt">=${f.start} AND m."createdAt"<${f.end}
-    ${f.team ? Prisma.sql`AND m."itemTeamId"=${f.team}` : Prisma.empty}
-    ${f.actorTeam ? Prisma.sql`AND m."actorTeamId"=${f.actorTeam}` : Prisma.empty}
+    ${
+      f.team
+        ? Prisma.sql`AND m."itemTeamId"=${f.team} AND ${enabledTeamFilterSql(Prisma.sql`m."itemTeamId"`)}`
+        : Prisma.empty
+    }
+    ${
+      f.actorTeam
+        ? Prisma.sql`AND m."actorTeamId"=${f.actorTeam} AND ${enabledTeamFilterSql(Prisma.sql`m."actorTeamId"`)}`
+        : Prisma.empty
+    }
     ${f.item ? Prisma.sql`AND m."itemId"=${f.item}` : Prisma.empty}`;
 }
 export type StockExportRow = {
@@ -104,7 +113,11 @@ export async function stockReport(
     db.$queryRaw<{ name: string; holderName: string; since: Date; seconds: number }[]>(Prisma.sql`
       SELECT i.name, h.name AS "holderName", i."heldSince" AS since, GREATEST(0, EXTRACT(EPOCH FROM (${now}::timestamptz-i."heldSince")))::float8 AS seconds
       FROM "StockItem" i JOIN "User" h ON h.id=i."holderId" WHERE i."organizationId"=${user.organizationId} AND i.kind='FERRAMENTA' AND i.active
-      ${filters.team ? Prisma.sql`AND i."teamId"=${filters.team}` : Prisma.empty} ${filters.item ? Prisma.sql`AND i.id=${filters.item}` : Prisma.empty}
+      ${
+        filters.team
+          ? Prisma.sql`AND i."teamId"=${filters.team} AND ${enabledTeamFilterSql(Prisma.sql`i."teamId"`)}`
+          : Prisma.empty
+      } ${filters.item ? Prisma.sql`AND i.id=${filters.item}` : Prisma.empty}
       ORDER BY i."heldSince", i.id`),
   ]);
   const stateCounts: Record<ReviewState, number> = {
