@@ -1173,3 +1173,81 @@ td small,
     padding: 16px;
   }
 }
+
+/* Relatórios modulares (/gestor/relatorios): caixas por categoria, alvos de toque de 48 px. */
+.report-form {
+  display: grid;
+  gap: 16px;
+  max-width: 880px;
+}
+.report-section {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--white);
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+.report-section > legend {
+  padding: 0 6px;
+  font-size: 15px;
+  color: var(--ink);
+}
+.report-options,
+.report-suboptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.report-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.report-form .report-option input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--green);
+}
+.report-option-main {
+  align-items: flex-start;
+  width: 100%;
+}
+.report-option-main span {
+  display: grid;
+  gap: 2px;
+}
+.report-option-main small {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.report-block {
+  display: grid;
+  gap: 8px;
+}
+.report-suboptions {
+  margin-left: 12px;
+  padding-left: 12px;
+  border-left: 3px solid var(--border);
+}
+.report-dates {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+@media (min-width: 640px) {
+  .report-dates {
+    grid-template-columns: 1fr 1fr;
+  }
+}

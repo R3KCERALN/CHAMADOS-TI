@@ -3,7 +3,15 @@
 import Link from 'next/link';
 import { useStockCount } from './stock/count-provider';
 import { usePathname } from 'next/navigation';
-import { ChartNoAxesCombined, LayoutGrid, ListTodo, Plus, Settings2, Boxes } from 'lucide-react';
+import {
+  ChartNoAxesCombined,
+  FileText,
+  LayoutGrid,
+  ListTodo,
+  Plus,
+  Settings2,
+  Boxes,
+} from 'lucide-react';
 import type { Role } from '@/generated/prisma/client';
 import { isRequesterRole } from '@/lib/requester';
 import { organizationLabels as labels } from '@/lib/organization-labels';
@@ -125,6 +133,12 @@ function navigationItems(role: Role): Item[] {
             href: '/gestor',
             label: 'Indicadores',
             icon: ChartNoAxesCombined,
+            inactivePath: '/gestor/relatorios',
+          },
+          {
+            href: '/gestor/relatorios',
+            label: 'Relatórios',
+            icon: FileText,
           },
         ]
       : []),
