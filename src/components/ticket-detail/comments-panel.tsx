@@ -36,7 +36,7 @@ export function CommentsPanel({
   const [pending, setPending] = useState(false);
   const [count, setCount] = useState(0);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState('');
   return (
     <section className="panel padded">
       <div className="section-title">
@@ -84,7 +84,7 @@ export function CommentsPanel({
           busy.current = true;
           setPending(true);
           setError('');
-          setSuccess(false);
+          setSuccess('');
           try {
             if (count) {
               form.set('intent', 'comentario');
@@ -94,6 +94,7 @@ export function CommentsPanel({
                 credentials: 'same-origin',
               });
               if (!response.ok) throw new Error(photoUploadError(await response.text()));
+              setSuccess('Atualização registrada.');
             } else {
               // The multipart endpoint requires photos; retain the existing text-only action.
               form.delete('photo');
@@ -101,10 +102,10 @@ export function CommentsPanel({
               form.set('ticketId', id);
               const result = await ticketAction({}, form);
               if (result.error) throw new Error(result.error);
+              setSuccess(result.success ?? 'Atualização registrada.');
             }
             formElement.reset();
             setCount(0);
-            setSuccess(true);
             router.refresh();
           } catch (error) {
             setError(
@@ -138,7 +139,7 @@ export function CommentsPanel({
         )}
         {success && (
           <p className="notice success" role="status">
-            Comentário enviado.
+            {success}
           </p>
         )}
         <button

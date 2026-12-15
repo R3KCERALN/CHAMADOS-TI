@@ -46,7 +46,7 @@ export function PhotoPicker({
       <p id={`${id}-hint`} className="muted small">
         JPEG, PNG ou WebP, até 4 MB por foto. Selecione até {max} foto{max === 1 ? '' : 's'}.
       </p>
-      <p id={`${id}-count`} className="muted small" role="status">
+      <p id={`${id}-count`} className="muted small" aria-live="polite">
         {count} de {max} fotos selecionadas.
       </p>
       {error && (

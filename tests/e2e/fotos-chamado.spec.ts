@@ -179,7 +179,7 @@ test('interface recusa mais de 3 fotos com mensagem em português', async ({ pag
       buffer: png,
     })),
   );
-  await expect(page.getByRole('alert')).toHaveText('Selecione no máximo 3 fotos.');
+  await expect(page.locator('.field-error')).toHaveText('Selecione no máximo 3 fotos.');
   await expect(picker).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByRole('button', { name: 'Enviar comentário', exact: true })).toBeDisabled();
   expect(await db.ticketPhoto.count({ where: { ticketId: tickets.limit.id } })).toBe(0);
