@@ -1,6 +1,6 @@
 # Relatórios modulares de chamados — design
 
-Data: 2026-12-15. Branch de trabalho: a partir de `origin/main` (52511c0, inclui PR #5 e #6). Ainda não implementado; aguarda aprovação.
+Data: 2026-12-15. Branch de trabalho: a partir de `origin/main` (52511c0, inclui PR #5 e #6). Aprovado em 2026-12-15 e implementado (plano: `docs/superpowers/plans/2026-12-15-relatorios-modulares.md`).
 
 ## Intenção e motivo
 Hoje o Gestor e o Administrador têm PDFs fixos por tela e um CSV de período. O dono quer **emitir um relatório sob medida**: marca, em caixas agrupadas por categoria, as informações que quer, escolhe o período (inclusive personalizado) e recebe um PDF com o **mesmo visual do modelo salvo** em `docs/modelos/relatorio-chamados/` (`exemplo.pdf`): resumo com indicadores, cartões por técnico, esperas, detalhe por área e técnico, cores por equipe e seções bem separadas. Tem que ser fácil de ler.
