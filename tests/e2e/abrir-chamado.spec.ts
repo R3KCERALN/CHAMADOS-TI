@@ -224,6 +224,7 @@ test('GESTOR: menu, abertura comum em filial sem vínculo e lista só dos própr
     'Meus chamados',
     'Estoque',
     'Indicadores',
+    'Relatórios',
   ]);
   await expect(page.locator('.quick-sidebar').filter({ hasText: 'Abrir chamado' })).toBeVisible();
   await expect(page.locator('.desktop-nav .quick-sidebar')).toHaveCount(0);
