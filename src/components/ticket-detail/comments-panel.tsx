@@ -1,6 +1,10 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { ticketAction } from '@/app/actions';
-import { ActionForm, Submit } from '@/components/form';
-import { Hidden } from './hidden';
+import { PhotoPicker, PhotoThumbnails, type PhotoMetadata } from './photo-picker';
+import { photoUploadError } from '@/lib/ticket-photo-form';
 import { MessageSquareText } from 'lucide-react';
 import { formatDate } from '@/lib/labels';
 import { Pagination } from '@/components/pagination';
@@ -8,17 +12,31 @@ import type { SearchParams } from '@/lib/period';
 
 export function CommentsPanel({
   id,
+  number,
   comments,
   total,
   search,
   commentsPage,
 }: {
   id: string;
-  comments: { id: string; author: { name: string }; createdAt: Date; content: string }[];
+  number: number;
+  comments: {
+    id: string;
+    author: { name: string };
+    createdAt: Date;
+    content: string;
+    photos: PhotoMetadata[];
+  }[];
   total: number;
   search: SearchParams;
   commentsPage: number;
 }) {
+  const router = useRouter();
+  const busy = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [count, setCount] = useState(0);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
   return (
     <section className="panel padded">
       <div className="section-title">
@@ -37,7 +55,8 @@ export function CommentsPanel({
                   {formatDate(comment.createdAt)}
                 </time>
               </div>
-              <p>{comment.content}</p>
+              {comment.content && <p>{comment.content}</p>}
+              <PhotoThumbnails ticketId={id} number={number} photos={comment.photos} />
             </article>
           ))
         ) : (
@@ -54,8 +73,51 @@ export function CommentsPanel({
         size={20}
         keyName="comentarios"
       />
-      <ActionForm action={ticketAction}>
-        <Hidden id={id} intent="comment" />
+      <form
+        className="form-stack"
+        aria-busy={pending}
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (busy.current) return;
+          const formElement = event.currentTarget;
+          const form = new FormData(formElement);
+          busy.current = true;
+          setPending(true);
+          setError('');
+          setSuccess(false);
+          try {
+            if (count) {
+              form.set('intent', 'comentario');
+              const response = await fetch(`/api/chamados/${id}/fotos`, {
+                method: 'POST',
+                body: form,
+                credentials: 'same-origin',
+              });
+              if (!response.ok) throw new Error(photoUploadError(await response.text()));
+            } else {
+              // The multipart endpoint requires photos; retain the existing text-only action.
+              form.delete('photo');
+              form.set('intent', 'comment');
+              form.set('ticketId', id);
+              const result = await ticketAction({}, form);
+              if (result.error) throw new Error(result.error);
+            }
+            formElement.reset();
+            setCount(0);
+            setSuccess(true);
+            router.refresh();
+          } catch (error) {
+            setError(
+              error instanceof Error
+                ? error.message
+                : 'Não foi possível enviar o comentário. Tente novamente.',
+            );
+          } finally {
+            busy.current = false;
+            setPending(false);
+          }
+        }}
+      >
         <div className="field">
           <label htmlFor="content">Adicionar comentário</label>
           <textarea
@@ -63,12 +125,31 @@ export function CommentsPanel({
             name="content"
             rows={3}
             maxLength={3000}
-            required
+            required={count === 0}
+            disabled={pending}
             placeholder="Compartilhe uma atualização ou detalhe importante…"
           />
         </div>
-        <Submit className="button secondary button-large">Enviar comentário</Submit>
-      </ActionForm>
+        <PhotoPicker count={count} onCountChange={setCount} disabled={pending} />
+        {error && (
+          <p className="notice error" role="alert">
+            {error}
+          </p>
+        )}
+        {success && (
+          <p className="notice success" role="status">
+            Comentário enviado.
+          </p>
+        )}
+        <button
+          type="submit"
+          className="button secondary button-large"
+          style={{ minHeight: 48 }}
+          disabled={pending || count > 3}
+        >
+          {pending ? 'Enviando…' : 'Enviar comentário'}
+        </button>
+      </form>
     </section>
   );
 }
