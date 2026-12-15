@@ -107,7 +107,9 @@ before(async () => {
   tiTeam = await teamId(org, 'TI');
   eletrica = await teamId(org, 'ELETRICA');
   otherTeam = await teamId(otherOrg, 'TI');
-  departmentId = (await db.department.create({ data: { organizationId: org, name: `Rel ${id()}` } })).id;
+  departmentId = (
+    await db.department.create({ data: { organizationId: org, name: `Rel ${id()}` } })
+  ).id;
   companyId = (
     await db.company.create({
       data: { organizationId: org, displayName: `Local ${id()}`, cnpj: syntheticCnpj() },
@@ -119,7 +121,9 @@ before(async () => {
   employee = await user('FUNCIONARIO', null, 'Funcionário de teste');
   elUser = await user('TI', eletrica, 'Técnico Elétrica');
   // Outra organização precisa de departamento, local e técnico próprios (triggers isolam).
-  const otherDept = (await db.department.create({ data: { organizationId: otherOrg, name: `Rel ${id()}` } })).id;
+  const otherDept = (
+    await db.department.create({ data: { organizationId: otherOrg, name: `Rel ${id()}` } })
+  ).id;
   const otherCompany = (
     await db.company.create({
       data: { organizationId: otherOrg, displayName: `Local ${id()}`, cnpj: syntheticCnpj() },
@@ -286,7 +290,6 @@ test('tempo para assumir negativo não entra e fica sem amostra', async () => {
 
 test('equipe filtra pela equipe atual do chamado', async () => {
   await ticket({
-    team: eletrica,
     team: eletrica,
     assignee: elUser,
     createdAt: at('2026-09-14T12:00:00Z'),

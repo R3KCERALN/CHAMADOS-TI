@@ -64,6 +64,8 @@ export type ReportModel = {
   periodLabel: string;
   team: string | null;
   notices: string[];
+  // Subopções marcadas: o renderizador mostra colunas por opção, mesmo quando o valor é nulo.
+  options: ReportSubOptionKey[];
   summary?: {
     resolved: number;
     queue: number;
@@ -173,6 +175,7 @@ export async function buildReportModel(
     periodLabel,
     team,
     notices: [],
+    options: request.options,
   };
 
   // Chamados resolvidos e suas esperas. Duração de espera recortada ao período no bloco Esperas.
@@ -232,7 +235,10 @@ export async function buildReportModel(
           meanQuick: num(summary.meanQuick),
           waited: num(summary.waited) ?? 0,
           waitSeconds: num(summary.waitSeconds),
-          complexity: complexity.map((r) => ({ key: (r.key as string) ?? null, count: num(r.count) ?? 0 })),
+          complexity: complexity.map((r) => ({
+            key: (r.key as string) ?? null,
+            count: num(r.count) ?? 0,
+          })),
         };
       }
 
@@ -375,7 +381,10 @@ export async function buildReportModel(
           ORDER BY tm.key, tech, t."resolvedAt", t.number LIMIT ${maxRows + 1}`);
         if (rows.length > maxRows)
           model.notices.push(`Lista de chamados cortada em ${maxRows}; use o CSV para o total.`);
-        const groups = new Map<string, { area: string; teamKey: string; tech: string; tickets: ResolvedTicket[] }>();
+        const groups = new Map<
+          string,
+          { area: string; teamKey: string; tech: string; tickets: ResolvedTicket[] }
+        >();
         for (const r of rows.slice(0, maxRows)) {
           const key = JSON.stringify([r.teamKey, r.area, r.tech]);
           const group = groups.get(key) ?? {
@@ -403,7 +412,9 @@ export async function buildReportModel(
 
       if (has('pendencias')) {
         const pendingWhere = Prisma.sql`WHERE t."organizationId" = ${organizationId} AND t.status <> 'RESOLVIDO' ${teamOf('t')}`;
-        const rows = await tx.$queryRaw<Row[]>(Prisma.sql`SELECT tm.key AS "teamKey", tm.name AS area,
+        const rows = await tx.$queryRaw<
+          Row[]
+        >(Prisma.sql`SELECT tm.key AS "teamKey", tm.name AS area,
             ${who} AS tech,
             count(*)::int AS total,
             count(*) FILTER (WHERE t.status IN ('NOVO', 'EM_ATENDIMENTO'))::int AS open,
