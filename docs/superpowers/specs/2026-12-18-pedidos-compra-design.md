@@ -17,8 +17,8 @@ O técnico precisa de material para resolver um chamado e hoje pede por conversa
 
 1. **Pedido:** técnico cria um pedido com:
    - **Filial** (`Company`, obrigatória, ativa, dentro da organização).
-   - **Unidade** (`Unit`, opcional, precisa pertencer à filial escolhida e estar ativa).
-   - **Local de uso dentro da filial** (texto livre, obrigatório, 3 a 120 caracteres; ex.: "Caixa 1", "Balcão de entregas", "Ilha de celulares", "Hortifrut", "Padaria").
+   - **Unidade** (`Unit`, opcional, precisa pertencer à filial escolhida e estar ativa). Se a unidade não estiver na lista, o técnico não cadastra: escreve o local no campo de texto abaixo, como no atendimento rápido.
+   - **Local de uso dentro da filial** (texto livre, obrigatório, 3 a 120 caracteres; ex.: "Caixa 1", "Balcão de entregas", "Ilha de celulares", "Hortifrut", "Padaria"). Sempre preenchido, mesmo quando há unidade cadastrada, para o ponto exato de uso.
    - **Item** (texto, 2 a 120 caracteres) e **quantidade** (número maior que zero) com **unidade de medida** em texto livre (ex.: un, cx, m).
    - **Motivo** (texto, 10 a 500 caracteres).
    - **Chamado relacionado** (opcional; precisa ser visível para quem cria).
@@ -68,6 +68,7 @@ O técnico precisa de material para resolver um chamado e hoje pede por conversa
 3. Quantidade é Decimal (aceita fração), com unidade de medida em texto livre.
 4. Sem exportação para o financeiro nesta versão. Se precisar, vira outra etapa.
 5. Motivo obrigatório, para o dono entender o pedido sem perguntar ao técnico.
+6. Técnico não cadastra unidade. Cadastros são só do ADMIN (`AGENTS.md`). Se a unidade faltar, o local vai como texto, e o ADMIN pode cadastrá-la depois.
 
 ## Testes que devem existir
 
