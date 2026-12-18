@@ -22,7 +22,7 @@ O técnico precisa de material para resolver um chamado e hoje pede por conversa
    - **Item** (texto, 2 a 120 caracteres) e **quantidade** (número maior que zero) com **unidade de medida** em texto livre (ex.: un, cx, m).
    - **Motivo** (texto, 10 a 500 caracteres).
    - **Chamado relacionado** (opcional; precisa ser visível para quem cria).
-   - **Orçamento** (opcional): até 3 anexos, PDF ou imagem (JPEG, PNG ou WebP). Feito antes, pelo técnico ou recebido do fornecedor.
+   - **Orçamento** (opcional): 1 arquivo, PDF ou imagem (JPEG, PNG ou WebP). Feito antes, pelo técnico ou recebido do fornecedor.
 2. **Análise:** ADMIN vê a fila, aprova ou nega. Negar exige observação. Aprovar pode ter observação opcional.
 3. **Repasse ao financeiro:** fora do sistema. O ADMIN repassa manualmente. Não há status de compra nesta versão.
 4. **Acompanhamento:** técnico vê os próprios pedidos e o status. ADMIN vê todos e filtra por status, filial e técnico.
@@ -30,7 +30,7 @@ O técnico precisa de material para resolver um chamado e hoje pede por conversa
 ## Orçamento anexado
 
 - Anexos ficam no pedido, em tabela própria (`PurchaseRequestAttachment`: id, pedido, tipo `PDF` ou `IMAGEM`, nome original sanitizado, mime, tamanho, bytes, data de envio).
-- Limites: até 3 anexos por pedido; PDF até 5 MB; imagem até 4 MB na entrada.
+- Limites: 1 anexo por pedido; PDF até 5 MB; imagem até 4 MB na entrada.
 - Tipo verificado pelos bytes (`%PDF-` ou assinatura de imagem), nunca pela extensão.
 - Imagem passa pelo mesmo tratamento das fotos (WebP em até 1600 px). PDF é guardado como enviado, sem conversão.
 - Leitura só para quem pode ver o pedido. PDF sai como download (`attachment`); imagem com `nosniff` e `private, no-store`.
@@ -80,13 +80,13 @@ O técnico precisa de material para resolver um chamado e hoje pede por conversa
 3. Quantidade é Decimal (aceita fração), com unidade de medida em texto livre.
 4. Sem exportação para o financeiro nesta versão. Se precisar, vira outra etapa.
 5. Motivo obrigatório, para o dono entender o pedido sem perguntar ao técnico.
-6. Orçamento é opcional. Se houver, até 3 anexos. Imagem de orçamento fica em 1600 px, o que pode deixar texto pequeno: se for ilegível, o próximo passo é guardar a imagem original.
+6. Orçamento é opcional, com 1 arquivo. Imagem de orçamento fica em 1600 px (decisão minha, para o tamanho do banco); se o texto ficar ilegível, o próximo passo é guardar a imagem original.
 7. Técnico não cadastra unidade. Cadastros são só do ADMIN (`AGENTS.md`). Se a unidade faltar, o local vai como texto, e o ADMIN pode cadastrá-la depois.
 
 ## Testes que devem existir
 
 - Permissão: técnico cria e vê o próprio; outro técnico, GESTOR e FUNCIONARIO recebem 404; só ADMIN decide.
-- Anexos: PDF e imagem aceitos; arquivo com extensão falsa recusado; acima do limite recusado; leitura só para quem vê o pedido.
+- Anexos: PDF e imagem aceitos; arquivo com extensão falsa recusado; segundo anexo recusado; acima do limite recusado; leitura só para quem vê o pedido.
 - Validação: filial inativa recusada; unidade de outra filial recusada; chamado não visível recusado; negar sem observação recusado.
 - Banco: CHECKs e trigger de organização cruzada.
 - Interface: campos e rótulos em PT-BR, alvos de 48 px, mobile-first.
