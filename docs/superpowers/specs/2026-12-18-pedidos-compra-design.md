@@ -43,7 +43,7 @@ O técnico precisa de material para resolver um chamado e hoje pede por conversa
 
 ## Permissões
 
-- Criar: TI (técnico) e ADMIN. FUNCIONARIO e GESTOR recebem 404.
+- Criar: qualquer técnico (papel TI, de qualquer equipe: TI, Elétrica, Frota, Obras e as que vierem depois) e ADMIN. FUNCIONARIO e GESTOR recebem 404.
 - Ver: quem criou o pedido, e ADMIN. Outros técnicos e GESTOR recebem 404.
 - Decidir (aprovar/negar): só ADMIN.
 - Validação no servidor: filial e unidade pertencem à organização do ator e estão ativas; chamado relacionado é visível para quem cria; decisão só em pedido `SOLICITADO`.
@@ -51,7 +51,7 @@ O técnico precisa de material para resolver um chamado e hoje pede por conversa
 
 ## Dados
 
-- `PurchaseRequest`: `id`, `organizationId`, `requesterId`, `companyId`, `unitId?`, `usageLocation`, `item`, `quantity` (Decimal), `measure`, `reason`, `ticketId?`, `status` (`SOLICITADO`, `APROVADO`, `NEGADO`), `decidedById?`, `decidedAt?`, `decisionNote?`, `createdAt`, `updatedAt`.
+- `PurchaseRequest`: `id`, `organizationId`, `requesterId`, `requesterTeamId` (equipe de quem pediu, guardada na criação), `companyId`, `unitId?`, `usageLocation`, `item`, `quantity` (Decimal), `measure`, `reason`, `ticketId?`, `status` (`SOLICITADO`, `APROVADO`, `NEGADO`), `decidedById?`, `decidedAt?`, `decisionNote?`, `createdAt`, `updatedAt`.
 - Migration incremental, com CHECKs de status e de observação obrigatória em negação, e trigger que impede Company/Unit/Ticket de outra organização, no padrão das migrations existentes.
 
 ## Regras
@@ -63,7 +63,7 @@ O técnico precisa de material para resolver um chamado e hoje pede por conversa
 
 ## Decisões minhas (marcar se discordar)
 
-1. Técnicos são o papel TI. FUNCIONARIO não pede.
+1. Técnicos são o papel TI, de qualquer equipe. Equipes novas entram sem mudança nesta regra. FUNCIONARIO não pede.
 2. Só ADMIN decide. O dono pode aprovar pedido criado por ele mesmo.
 3. Quantidade é Decimal (aceita fração), com unidade de medida em texto livre.
 4. Sem exportação para o financeiro nesta versão. Se precisar, vira outra etapa.
