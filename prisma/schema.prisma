@@ -92,6 +92,15 @@ enum StockReviewOutcome {
   QUESTIONADA
   ENCERRADA
 }
+enum PurchaseRequestStatus {
+  SOLICITADO
+  APROVADO
+  NEGADO
+}
+enum PurchaseAttachmentKind {
+  PDF
+  IMAGEM
+}
 model Category {
   organizationId String
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
@@ -160,6 +169,8 @@ model User {
   stockReviews       StockReview[]
   requestedStockAlerts StockAlert[]
   stockItemAudits    StockItemAudit[]
+  purchaseRequests PurchaseRequest[] @relation("PurchaseRequester")
+  purchaseDecisions PurchaseRequest[] @relation("PurchaseDecider")
   @@index([departmentId])
   @@index([role, active])
   @@index([organizationId, role, active])
@@ -220,6 +231,7 @@ model Ticket {
   events          TicketEvent[]
   comments        TicketComment[]
   stockMovements  StockMovement[]
+  purchaseRequests PurchaseRequest[]
   vehicleId String?
   vehicle Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
   confirmationStatus TicketConfirmation?
@@ -332,6 +344,8 @@ model Organization {
   stockAlerts StockAlert[]
   stockItemAudits StockItemAudit[]
   vehicles Vehicle[]
+  purchaseRequests PurchaseRequest[]
+  purchaseRequestAttachments PurchaseRequestAttachment[]
 }
 model Team {
   id String @id @default(cuid())
@@ -348,6 +362,7 @@ model Team {
   itemTeamStockMovements StockMovement[] @relation("StockMovementItemTeam")
   actorTeamStockMovements StockMovement[] @relation("StockMovementActorTeam")
   ticketTeamStockMovements StockMovement[] @relation("StockMovementTicketTeam")
+  purchaseRequests PurchaseRequest[]
   @@unique([organizationId, key])
 }
 model Company {
@@ -365,6 +380,7 @@ model Company {
   access UserCompanyAccess[]
   tickets Ticket[]
   vehicles Vehicle[]
+  purchaseRequests PurchaseRequest[]
   @@unique([organizationId, cnpj])
   @@index([organizationId, active])
 }
@@ -380,6 +396,7 @@ model Unit {
   users User[]
   access UserUnitAccess[]
   tickets Ticket[]
+  purchaseRequests PurchaseRequest[]
   @@unique([companyId, name])
 }
 model UserCompanyAccess {
@@ -574,4 +591,51 @@ model Vehicle {
   @@unique([organizationId, code])
   @@index([organizationId, active])
   @@index([companyId])
+}
+
+// Purchase request CHECKs and organization triggers live in
+// prisma/migrations/202612180001_purchase_requests.
+model PurchaseRequest {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  requesterId String
+  requester User @relation("PurchaseRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  requesterTeamId String?
+  requesterTeam Team? @relation(fields: [requesterTeamId], references: [id], onDelete: Restrict)
+  companyId String
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  unitId String?
+  unit Unit? @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  usageLocation String
+  item String
+  quantity Decimal @db.Decimal(12, 3)
+  measure String?
+  reason String
+  ticketId String?
+  ticket Ticket? @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  status PurchaseRequestStatus @default(SOLICITADO)
+  decidedById String?
+  decidedBy User? @relation("PurchaseDecider", fields: [decidedById], references: [id], onDelete: Restrict)
+  decidedAt DateTime?
+  decisionNote String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  attachment PurchaseRequestAttachment?
+  @@index([organizationId, status, createdAt])
+  @@index([requesterId, createdAt])
+}
+
+model PurchaseRequestAttachment {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  requestId String @unique
+  request PurchaseRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  kind PurchaseAttachmentKind
+  mime String
+  size Int
+  data Bytes
+  originalName String?
+  createdAt DateTime @default(now())
 }
