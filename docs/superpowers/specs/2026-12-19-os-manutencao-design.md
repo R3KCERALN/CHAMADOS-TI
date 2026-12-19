@@ -64,7 +64,7 @@ O sistema não registra pagamento, valor nem forma de pagamento. O PDF do pedido
 
 ## Dados
 
-- `WorkOrder`: `id`, `organizationId`, `openedById`, `assigneeId`, `productType`, `productBrand`, `productModel`, `serialNumber?`, `reportedDefect`, `customerName`, `customerPhone`, `status` (`ABERTA`, `EM_AVALIACAO`, `EM_MANUTENCAO`, `EM_VISITA_TECNICA`, `CONCLUIDA`), `assessment?`, `conclusion?`, `priorityPosition` (inteiro, por técnico), `createdAt`, `updatedAt`, `concludedAt?`.
+- `WorkOrder`: `id`, `organizationId`, `openedById`, `assigneeId`, `productType`, `productBrand`, `productModel`, `serialNumber?`, `reportedDefect`, `customerName?` (apagado na retenção), `customerPhone?` (apagado na retenção), `personalDataPurgedAt?`, `status` (`ABERTA`, `EM_AVALIACAO`, `EM_MANUTENCAO`, `EM_VISITA_TECNICA`, `CONCLUIDA`), `assessment?`, `conclusion?`, `priorityPosition` (inteiro, por técnico), `createdAt`, `updatedAt`, `concludedAt?`.
 - `WorkOrderAttachment`: mesmos campos do anexo de pedido de compra (tipo, mime, tamanho, bytes, nome original).
 - `WorkOrderEvent`: `id`, `workOrderId`, `actorId`, `type` (`CRIADA`, `ETAPA_ALTERADA`, `ATRIBUIDA`, `PRIORIDADE_ALTERADA`, `AVALIACAO_REGISTRADA`, `CONCLUIDA`), `fromStatus?`, `toStatus?`, `note?`, `createdAt`.
 - Equipe Manutenção: nova chave `MANUTENCAO` em `TEAM_KEYS`, criada por trigger, como as outras equipes (migration). Só entra em uso quando você criar o setor.
@@ -72,7 +72,7 @@ O sistema não registra pagamento, valor nem forma de pagamento. O PDF do pedido
 
 ## Regras
 
-- Cliente e telefone são obrigatórios e não vão para logs, nem para eventos, nem para o push.
+- Cliente e telefone são obrigatórios na abertura, mas podem ficar vazios depois da retenção. Não vão para logs, nem para eventos, nem para o push.
 - Pedido em PDF ou imagem, 1 arquivo, obrigatório na abertura.
 - Prioridade: as posições de um técnico são sempre 1..n, sem buracos.
 - Histórico nunca é apagado. OS não é excluída.
@@ -85,11 +85,17 @@ O sistema não registra pagamento, valor nem forma de pagamento. O PDF do pedido
 4. A prioridade é a ordem na lista do técnico, e não um nível (urgente, normal).
 5. Sem push nesta versão, como nos pedidos de compra.
 
-## Pendências para o dono
+## Retenção de dados do cliente (decidido pelo dono)
 
-- Por quanto tempo guardar nome e telefone de cliente e o pedido após a conclusão. Sem prazo, eles ficam para sempre.
+- Nome, telefone e o pedido (PDF ou imagem) são apagados **no máximo 45 dias depois da conclusão** da OS.
+- A limpeza roda na rotina agendada: zera `customerName` e `customerPhone`, apaga o anexo e grava `personalDataPurgedAt`.
+- O registro da OS fica (produto, defeito, avaliação, conclusão, etapas e eventos), sem dado pessoal.
+- OS não concluída não é apagada.
+- Eventos e logs nunca têm dado pessoal, então a limpeza não precisa tocá-los.
 
 ## Testes que devem existir
+
+- Retenção: OS concluída há 46 dias tem nome, telefone e anexo apagados e `personalDataPurgedAt` gravado; há 44 dias fica; OS não concluída nunca é apagada; falha numa OS não impede as outras.
 
 - Permissão: só `podeAbrirOS` abre; técnico de outra equipe, GESTOR e funcionário sem a marcação recebem 404.
 - Etapas: avanço fora de ordem recusado; conclusão sem relatório recusada; visita técnica e volta à manutenção.
