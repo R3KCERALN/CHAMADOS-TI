@@ -231,7 +231,7 @@ test('capturas da página de login', async ({ page }) => {
 });
 
 for (const width of [1440, 390, 360]) {
-  test(`capturas dos selos e dos oito itens do menu como administrador em ${width}px`, async ({
+  test(`capturas dos selos e dos seis atalhos e do menu Mais como administrador em ${width}px`, async ({
     page,
   }) => {
     await login(page, f.admin);
@@ -245,15 +245,19 @@ for (const width of [1440, 390, 360]) {
     await capture(page, 'admin-usuarios', width);
     if (width !== 1440) {
       const menu = page.locator('.mobile-nav');
-      await expect(menu.locator('a')).toHaveCount(8);
+      await expect(menu.locator('a')).toHaveCount(5);
+      await expect(menu.getByRole('button', { name: 'Mais', exact: true })).toHaveClass(/active/);
       await expect(menu.getByRole('link', { name: 'Chamados', exact: true })).toBeVisible();
-      await expect(menu.getByRole('link', { name: 'Indicadores', exact: true })).toHaveText(
+      await menu.getByRole('button', { name: 'Mais', exact: true }).click();
+      const more = page.locator('#mobile-more-menu');
+      await expect(more.getByRole('link', { name: 'Indicadores', exact: true })).toHaveText(
         'Indicadores',
       );
-      await expect(menu.getByRole('link', { name: 'Administração', exact: true })).toHaveAttribute(
+      await expect(more.getByRole('link', { name: 'Administração', exact: true })).toHaveAttribute(
         'aria-current',
         'page',
       );
+      await more.getByRole('link', { name: 'Relatórios', exact: true }).waitFor();
       for (const link of await menu.locator('a').all()) {
         await link.scrollIntoViewIfNeeded();
         const box = (await link.boundingBox())!;

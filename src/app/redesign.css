@@ -187,6 +187,7 @@ td small,
 .team-table th,
 .complexity-cell span,
 .mobile-nav a,
+.mobile-nav button,
 .nav-badge {
   font-size: var(--text-xs);
 }
@@ -458,7 +459,8 @@ td small,
     padding: 0 2px;
   }
 
-  .mobile-nav a {
+  .mobile-nav a,
+  .mobile-nav button {
     position: relative;
     flex: 1 1 auto;
     min-width: 48px;
@@ -475,7 +477,8 @@ td small,
     white-space: nowrap;
   }
 
-  .mobile-nav a.active {
+  .mobile-nav a.active,
+  .mobile-nav button.active {
     color: var(--green-dark);
     border-bottom-color: var(--green-dark);
     font-weight: 700;
@@ -1300,4 +1303,34 @@ td small,
   .report-dates {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+/* Menu "Mais" da barra do celular: itens de gestão do ADMIN que não cabem na barra. */
+.mobile-more-menu {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--mobile-nav-height, 76px) + 12px);
+  z-index: 60;
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.mobile-more-menu a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.mobile-more-menu a[aria-current='page'] {
+  background: var(--green);
+  color: var(--white);
 }

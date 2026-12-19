@@ -392,7 +392,7 @@ for (const width of [390, 1440]) {
       await login(page, role);
       const mobile = page.locator('.mobile-nav');
       expect(await mobile.getByRole('link', { includeHidden: true }).count()).toBeLessThanOrEqual(
-        8,
+        6,
       );
       const labels =
         role === 'admin'

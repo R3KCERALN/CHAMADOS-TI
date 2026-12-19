@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { useStockCount } from './stock/count-provider';
 import { usePathname } from 'next/navigation';
 import {
@@ -12,6 +13,7 @@ import {
   Settings2,
   Boxes,
   ClipboardList,
+  MoreHorizontal,
 } from 'lucide-react';
 import type { Role } from '@/generated/prisma/client';
 import { isRequesterRole } from '@/lib/requester';
@@ -161,36 +163,72 @@ export function MobileNavigation({ role, lowStock = 0 }: { role: Role; lowStock?
     const quick = mobileItems.pop()!;
     mobileItems.splice(Math.min(2, mobileItems.length), 0, quick);
   }
+  const [moreOpen, setMoreOpen] = useState(false);
+  // A barra mostra no máximo seis atalhos; o restante vai para "Mais".
+  const MAX_BAR = 6;
+  const overflow = mobileItems.length > MAX_BAR;
+  const barItems = overflow ? mobileItems.slice(0, MAX_BAR - 1) : mobileItems;
+  const groupedItems = overflow ? mobileItems.slice(MAX_BAR - 1) : [];
+  const groupActive = groupedItems.some((item) => current(pathname, item));
   return (
-    <nav
-      className={`mobile-nav${mobileItems.length > 6 ? ' mobile-nav-overflow' : ''}`}
-      aria-label="Navegação principal"
-    >
-      {/* Com mais de seis itens (Pedidos para técnicos e ADMIN), a barra rola na horizontal. */}
-      {mobileItems.map((item) => {
-        const active = current(pathname, item);
-        const Icon = item.icon;
-        return (
-          <Link
-            href={item.href}
-            key={item.href}
-            className={`${item.quick ? 'quick' : ''}${active ? ' active' : ''}`}
-            aria-current={active ? 'page' : undefined}
-            aria-label={
-              item.mobileLabel ? (item.quick ? '+ Abrir chamado' : item.label) : undefined
-            }
+    <>
+      <nav className="mobile-nav" aria-label="Navegação principal">
+        {barItems.map((item) => {
+          const active = current(pathname, item);
+          const Icon = item.icon;
+          return (
+            <Link
+              href={item.href}
+              key={item.href}
+              className={`${item.quick ? 'quick' : ''}${active ? ' active' : ''}`}
+              aria-current={active ? 'page' : undefined}
+              aria-label={
+                item.mobileLabel ? (item.quick ? '+ Abrir chamado' : item.label) : undefined
+              }
+            >
+              <Icon size={item.quick ? 28 : 22} aria-hidden="true" />
+              <span>{item.mobileLabel || item.label}</span>
+              {item.href === '/estoque' && stockCount > 0 && (
+                <span className="nav-badge" aria-label={`${stockCount} materiais acabando`}>
+                  {stockCount}
+                </span>
+              )}
+            </Link>
+          );
+        })}
+        {overflow && (
+          <button
+            type="button"
+            className={groupActive ? 'active' : undefined}
+            aria-expanded={moreOpen}
+            aria-controls="mobile-more-menu"
+            onClick={() => setMoreOpen((open) => !open)}
           >
-            <Icon size={item.quick ? 28 : 22} aria-hidden="true" />
-            <span>{item.mobileLabel || item.label}</span>
-            {item.href === '/estoque' && stockCount > 0 && (
-              <span className="nav-badge" aria-label={`${stockCount} materiais acabando`}>
-                {stockCount}
-              </span>
-            )}
-          </Link>
-        );
-      })}
-    </nav>
+            <MoreHorizontal size={22} aria-hidden="true" />
+            <span>Mais</span>
+          </button>
+        )}
+      </nav>
+      {overflow && moreOpen && (
+        <nav id="mobile-more-menu" className="mobile-more-menu" aria-label="Mais opções">
+          {groupedItems.map((item) => {
+            const active = current(pathname, item);
+            const Icon = item.icon;
+            return (
+              <Link
+                href={item.href}
+                key={item.href}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => setMoreOpen(false)}
+              >
+                <Icon size={22} aria-hidden="true" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+    </>
   );
 }
 
