@@ -402,7 +402,7 @@ for (const width of [390, 1440]) {
         await expect(
           mobile.getByRole('link', { name, exact: true, includeHidden: true }),
         ).toHaveCount(1);
-      if (role === 'admin') {
+      if (role === 'admin' && width < 1024) {
         // Administração, Indicadores e Relatórios ficam no menu Mais.
         await mobile.getByRole('button', { name: 'Mais', exact: true }).click();
         const more = page.locator('#mobile-more-menu');
