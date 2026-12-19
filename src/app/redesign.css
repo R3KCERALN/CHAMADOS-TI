@@ -35,6 +35,56 @@
   --entry-action-gap: 12px;
 }
 
+/* Purchase forms share the existing controls, with 48px touch targets. */
+.purchase-page input,
+.purchase-page select,
+.purchase-page .back-link {
+  min-height: 48px;
+}
+
+.purchase-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.purchase-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.purchase-page .field {
+  min-width: 0;
+}
+
+.purchase-page .filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.purchase-page .filters label {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+@media (max-width: 700px) {
+  .mobile-nav.mobile-nav-overflow {
+    overflow-x: auto;
+  }
+
+  .mobile-nav.mobile-nav-overflow a {
+    flex: 1 0 auto;
+    min-width: 60px;
+  }
+}
+
 /* ADMIN keeps both entry points together, wrapping within the mobile viewport. */
 .ticket-entry-actions {
   display: flex;

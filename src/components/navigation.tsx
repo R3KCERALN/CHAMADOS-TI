@@ -11,6 +11,7 @@ import {
   Plus,
   Settings2,
   Boxes,
+  ClipboardList,
 } from 'lucide-react';
 import type { Role } from '@/generated/prisma/client';
 import { isRequesterRole } from '@/lib/requester';
@@ -116,6 +117,9 @@ function navigationItems(role: Role): Item[] {
     ...(['TI', 'ADMIN', 'GESTOR'].includes(role)
       ? [{ href: '/estoque', label: 'Estoque', icon: Boxes }]
       : []),
+    ...(['TI', 'ADMIN'].includes(role)
+      ? [{ href: '/pedidos', label: 'Pedidos', icon: ClipboardList }]
+      : []),
     ...(role === 'ADMIN'
       ? [
           {
@@ -158,8 +162,12 @@ export function MobileNavigation({ role, lowStock = 0 }: { role: Role; lowStock?
     mobileItems.splice(Math.min(2, mobileItems.length), 0, quick);
   }
   return (
-    <nav className="mobile-nav" aria-label="Navegação principal">
-      {mobileItems.slice(0, 6).map((item) => {
+    <nav
+      className={`mobile-nav${role === 'ADMIN' ? ' mobile-nav-overflow' : ''}`}
+      aria-label="Navegação principal"
+    >
+      {/* ADMIN mantém os seis atalhos anteriores e acrescenta Pedidos. */}
+      {mobileItems.slice(0, role === 'ADMIN' ? 7 : 6).map((item) => {
         const active = current(pathname, item);
         const Icon = item.icon;
         return (
