@@ -163,11 +163,11 @@ export function MobileNavigation({ role, lowStock = 0 }: { role: Role; lowStock?
   }
   return (
     <nav
-      className={`mobile-nav${role === 'ADMIN' ? ' mobile-nav-overflow' : ''}`}
+      className={`mobile-nav${mobileItems.length > 6 ? ' mobile-nav-overflow' : ''}`}
       aria-label="Navegação principal"
     >
-      {/* ADMIN mantém os seis atalhos anteriores e acrescenta Pedidos. */}
-      {mobileItems.slice(0, role === 'ADMIN' ? 7 : 6).map((item) => {
+      {/* Com mais de seis itens (Pedidos para técnicos e ADMIN), a barra rola na horizontal. */}
+      {mobileItems.map((item) => {
         const active = current(pathname, item);
         const Icon = item.icon;
         return (

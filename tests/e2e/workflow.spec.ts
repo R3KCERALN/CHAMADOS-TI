@@ -130,7 +130,7 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await accessible(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/admin/usuarios');
-  expect(await page.locator('.mobile-nav a').count()).toBeLessThanOrEqual(6);
+  expect(await page.locator('.mobile-nav a').count()).toBeLessThanOrEqual(7);
   await expect(page.locator('.mobile-nav a[aria-current="page"]')).toHaveText('Admin');
   const mobileNavigation = page.locator('.mobile-nav');
   expect(
@@ -193,7 +193,7 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await page.goto('/chamados?filtro=novos');
   await expect(page.getByRole('searchbox', { name: 'Buscar chamado' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Filtros(?: \(\d+\))?$/ })).toBeVisible();
-  expect(await page.locator('.mobile-nav a').count()).toBeLessThanOrEqual(6);
+  expect(await page.locator('.mobile-nav a').count()).toBeLessThanOrEqual(7);
   await expect(page.locator('.mobile-nav a[aria-current="page"]')).toHaveText('Chamados');
   await expect(
     page.getByRole('link').filter({ hasText: 'Não consigo abrir o sistema financeiro' }),

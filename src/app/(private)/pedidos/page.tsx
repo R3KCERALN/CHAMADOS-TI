@@ -65,8 +65,8 @@ export default async function PurchaseRequestsPage({
           </select>
         </label>
         {admin && (
-          <label htmlFor="purchase-company">
-            Filial
+          <div className="field">
+            <label htmlFor="purchase-company">Filial</label>
             <select id="purchase-company" name="companyId" defaultValue={companyId || ''}>
               <option value="">Todas</option>
               {companies.map((company) => (
@@ -76,7 +76,7 @@ export default async function PurchaseRequestsPage({
                 </option>
               ))}
             </select>
-          </label>
+          </div>
         )}
         <button type="submit" className="button secondary">
           Filtrar
