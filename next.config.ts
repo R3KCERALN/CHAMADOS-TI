@@ -4,6 +4,14 @@ const config: NextConfig = {
   poweredByHeader: false,
   images: { unoptimized: true },
   experimental: { serverActions: { bodySizeLimit: '128kb' } },
+  // Preserva o createRequire do pdfkit no pacote, sem embutir o caminho da máquina de build.
+  serverExternalPackages: ['pdfkit'],
+  // pdfkit carrega as fontes padrão por #standard-fonts/*, que a Vercel não rastreia sozinha:
+  // sem isso a geração de PDF falha em produção com MODULE_NOT_FOUND.
+  outputFileTracingIncludes: {
+    '/gestor/relatorio': ['./node_modules/pdfkit/js/standard-fonts/**/*'],
+    '/gestor/relatorios/pdf': ['./node_modules/pdfkit/js/standard-fonts/**/*'],
+  },
   async headers() {
     return [
       {

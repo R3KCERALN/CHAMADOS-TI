@@ -175,3 +175,43 @@ test('falha da varredura de confirmação não impede o despacho, a limpeza e o 
     [['confirmation_sweep_failed']],
   );
 });
+
+for (const fails of [false, true]) {
+  test(
+    fails
+      ? 'falha da purga de fotos do chat não impede o push nem o expurgo de fotos do estoque'
+      : 'rodada informa a quantidade de fotos do chat expurgadas',
+    async () => {
+      const client = db as unknown as {
+        $executeRaw: (query: TemplateStringsArray, ...values: unknown[]) => Promise<number>;
+      };
+      const original = client.$executeRaw;
+      client.$executeRaw = async (query, ...values) => {
+        if (query.join('').includes('DELETE FROM "TicketPhoto"')) {
+          if (fails) throw new Error('falha simulada');
+          return 3;
+        }
+        return original.call(db, query, ...values);
+      };
+      const log = mock.method(console, 'error', () => {});
+      let dispatched = 0;
+      try {
+        const result = await runScheduledMaintenance({
+          dispatch: async () => (++dispatched === 1 ? 2 : 0),
+        });
+        assert.equal(result.chatPhotosPurged, fails ? 0 : 3);
+        assert.equal(result.pushJobs, 2);
+        assert.equal(dispatched, 2);
+        assert.equal(typeof result.photosPurged, 'number');
+        assert.ok(result.databaseBytes > 0);
+        assert.deepEqual(
+          log.mock.calls.map((c) => c.arguments),
+          fails ? [['chat_photo_purge_failed']] : [],
+        );
+      } finally {
+        client.$executeRaw = original;
+        log.mock.restore();
+      }
+    },
+  );
+}
