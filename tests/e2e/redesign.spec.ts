@@ -231,7 +231,7 @@ test('capturas da página de login', async ({ page }) => {
 });
 
 for (const width of [1440, 390, 360]) {
-  test(`capturas dos selos e dos sete itens do menu como administrador em ${width}px`, async ({
+  test(`capturas dos selos e dos oito itens do menu como administrador em ${width}px`, async ({
     page,
   }) => {
     await login(page, f.admin);
@@ -245,7 +245,7 @@ for (const width of [1440, 390, 360]) {
     await capture(page, 'admin-usuarios', width);
     if (width !== 1440) {
       const menu = page.locator('.mobile-nav');
-      await expect(menu.locator('a')).toHaveCount(7);
+      await expect(menu.locator('a')).toHaveCount(8);
       await expect(menu.getByRole('link', { name: 'Chamados', exact: true })).toBeVisible();
       await expect(menu.getByRole('link', { name: 'Indicadores', exact: true })).toHaveText(
         'Indicadores',

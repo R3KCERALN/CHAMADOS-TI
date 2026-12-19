@@ -176,7 +176,7 @@ test('estoque no celular: pegar ferramenta, usar material no chamado e fora dele
   await login(page, f.admin);
   await page.goto('/estoque');
   await page.setViewportSize({ width: 360, height: 800 });
-  expect(await page.locator('.mobile-nav a').count()).toBeLessThanOrEqual(7);
+  expect(await page.locator('.mobile-nav a').count()).toBeLessThanOrEqual(8);
   await noOverflow(page);
   await page.screenshot({ path: 'test-results/screenshots/stock-admin-360.png', fullPage: true });
   await logout(page);
