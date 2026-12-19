@@ -21,6 +21,7 @@ import { SummaryAside } from '@/components/ticket-detail/summary-aside';
 import { actionBarKind } from '@/lib/ticket-action';
 import { PrimaryActions } from '@/components/ticket-detail/primary-actions';
 import { CommentsPanel } from '@/components/ticket-detail/comments-panel';
+import { ResolutionPhotos } from '@/components/ticket-detail/resolution-photos';
 import { HistoryPanel } from '@/components/ticket-detail/history-panel';
 import { ContextPanel } from '@/components/ticket-detail/context-panel';
 import { DataFormsPanel } from '@/components/ticket-detail/data-forms-panel';
@@ -241,13 +242,23 @@ export default async function TicketPage({
                   available={available}
                 />
               )}
+              {ticket.status === 'RESOLVIDO' && (
+                <ResolutionPhotos
+                  id={id}
+                  number={ticket.number}
+                  photos={ticket.photos}
+                  canUpload={manage}
+                />
+              )}
               <CommentsPanel
                 id={id}
-                comments={ticket.comments.map(({ id, author, createdAt, content }) => ({
+                number={ticket.number}
+                comments={ticket.comments.map(({ id, author, createdAt, content, photos }) => ({
                   id,
                   author,
                   createdAt,
                   content,
+                  photos,
                 }))}
                 total={ticket._count.comments}
                 search={{ ...search, aba: tab }}

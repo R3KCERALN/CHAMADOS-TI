@@ -372,6 +372,11 @@ export async function getTicket(
       _count: { select: { events: true, comments: true } },
       assignee: { select: { id: true, name: true } },
       participants: { include: { user: { select: { id: true, name: true, active: true } } } },
+      photos: {
+        where: { kind: 'RESOLUCAO' },
+        select: { id: true, kind: true, mime: true, commentId: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      },
       events: {
         include: {
           actor: { select: { name: true } },
@@ -384,7 +389,10 @@ export async function getTicket(
         skip: (Math.max(1, Math.trunc(eventsPage) || 1) - 1) * 30,
       },
       comments: {
-        include: { author: { select: { name: true } } },
+        include: {
+          author: { select: { name: true } },
+          photos: { select: { id: true, kind: true, mime: true, commentId: true } },
+        },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: 20,
         skip: (Math.max(1, Math.trunc(commentsPage) || 1) - 1) * 20,

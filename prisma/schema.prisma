@@ -26,6 +26,10 @@ enum TicketOrigin {
   PORTAL
   ATENDIMENTO_RAPIDO
 }
+enum TicketPhotoKind {
+  CHAT
+  RESOLUCAO
+}
 enum WaitingReason {
   USUARIO
   FORNECEDOR
@@ -160,6 +164,7 @@ model User {
   events             TicketEvent[] @relation("EventActor")
   targetedEvents     TicketEvent[] @relation("EventTarget")
   comments           TicketComment[]
+  ticketPhotos       TicketPhoto[]
   auditActions       UserAudit[] @relation("AuditActor")
   auditSubjects      UserAudit[] @relation("AuditSubject")
   stockKeeper        Boolean @default(false)
@@ -230,6 +235,7 @@ model Ticket {
   participants    TicketParticipant[]
   events          TicketEvent[]
   comments        TicketComment[]
+  photos          TicketPhoto[]
   stockMovements  StockMovement[]
   purchaseRequests PurchaseRequest[]
   vehicleId String?
@@ -307,8 +313,27 @@ model TicketComment {
   author    User @relation(fields: [authorId], references: [id], onDelete: Restrict)
   content   String
   createdAt DateTime @default(now())
+  photos    TicketPhoto[]
   @@index([ticketId, createdAt])
   @@index([authorId])
+}
+model TicketPhoto {
+  id             String @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  ticketId       String
+  ticket         Ticket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  commentId      String?
+  comment        TicketComment? @relation(fields: [commentId], references: [id], onDelete: Restrict)
+  kind           TicketPhotoKind
+  uploadedById   String
+  uploadedBy     User @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  mime           String
+  size           Int
+  data           Bytes
+  createdAt      DateTime @default(now())
+  @@index([ticketId, createdAt])
+  @@index([kind, createdAt])
 }
 model UserAudit {
   id        String @id @default(cuid())
@@ -340,6 +365,7 @@ model Organization {
   stockItems StockItem[]
   stockMovements StockMovement[]
   stockPhotos StockPhoto[]
+  ticketPhotos TicketPhoto[]
   stockReviews StockReview[]
   stockAlerts StockAlert[]
   stockItemAudits StockItemAudit[]

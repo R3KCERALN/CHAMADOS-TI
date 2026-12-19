@@ -5,6 +5,7 @@ import { db } from './db';
 import { cleanupPushBookkeeping, dispatchPushBatch } from './push-worker';
 import { runConfirmationSweep } from './confirmation-sweep';
 import { purgeExpiredPhotos } from './stock-review';
+import { purgeChatPhotos } from './ticket-photos';
 
 export function scheduledAuthorized(authorization: string | null, secret?: string): boolean {
   if (!validCronSecret(secret) || !authorization) return false;
@@ -20,6 +21,7 @@ export async function runScheduledMaintenance(
 ): Promise<{
   pushJobs: number;
   photosPurged: number;
+  chatPhotosPurged: number;
   databaseBytes: number;
   confirmationsClosed: number;
   confirmationReminders: number;
@@ -33,6 +35,12 @@ export async function runScheduledMaintenance(
   } catch {
     // A sweep-level failure must not block push dispatch, cleanup or the photo purge.
     console.error('confirmation_sweep_failed');
+  }
+  let chatPhotosPurged = 0;
+  try {
+    chatPhotosPurged = await purgeChatPhotos(options.now);
+  } catch {
+    console.error('chat_photo_purge_failed');
   }
   let pushJobs = 0,
     batch: number;
@@ -48,6 +56,7 @@ export async function runScheduledMaintenance(
   return {
     pushJobs,
     photosPurged,
+    chatPhotosPurged,
     databaseBytes: Number(size.bytes),
     confirmationsClosed: confirmations.closed,
     confirmationReminders: confirmations.reminded,

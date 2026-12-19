@@ -36,6 +36,13 @@ export async function GET(request: Request) {
   } catch (error) {
     if (error instanceof AppError && error.status < 500)
       return new Response(error.message, { status: error.status });
+    // Só o tipo e o início da mensagem: sem dados do relatório, para diagnosticar falhas em produção.
+    const detail = error instanceof Error ? error : new Error(String(error));
+    console.error('[relatorio-pdf] falha', {
+      name: detail.name,
+      code: (detail as { code?: unknown }).code,
+      message: detail.message.slice(0, 300),
+    });
     return new Response('Não foi possível gerar o PDF. Tente novamente.', { status: 500 });
   }
 }
