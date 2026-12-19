@@ -35,6 +35,56 @@
   --entry-action-gap: 12px;
 }
 
+/* Purchase forms share the existing controls, with 48px touch targets. */
+.purchase-page input,
+.purchase-page select,
+.purchase-page .back-link {
+  min-height: 48px;
+}
+
+.purchase-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.purchase-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.purchase-page .field {
+  min-width: 0;
+}
+
+.purchase-page .filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.purchase-page .filters label {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+@media (max-width: 700px) {
+  .mobile-nav.mobile-nav-overflow {
+    overflow-x: auto;
+  }
+
+  .mobile-nav.mobile-nav-overflow a {
+    flex: 1 0 auto;
+    min-width: 60px;
+  }
+}
+
 /* ADMIN keeps both entry points together, wrapping within the mobile viewport. */
 .ticket-entry-actions {
   display: flex;
@@ -137,6 +187,7 @@ td small,
 .team-table th,
 .complexity-cell span,
 .mobile-nav a,
+.mobile-nav button,
 .nav-badge {
   font-size: var(--text-xs);
 }
@@ -408,7 +459,8 @@ td small,
     padding: 0 2px;
   }
 
-  .mobile-nav a {
+  .mobile-nav a,
+  .mobile-nav button {
     position: relative;
     flex: 1 1 auto;
     min-width: 48px;
@@ -425,7 +477,8 @@ td small,
     white-space: nowrap;
   }
 
-  .mobile-nav a.active {
+  .mobile-nav a.active,
+  .mobile-nav button.active {
     color: var(--green-dark);
     border-bottom-color: var(--green-dark);
     font-weight: 700;
@@ -1250,4 +1303,34 @@ td small,
   .report-dates {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+/* Menu "Mais" da barra do celular: itens de gestão do ADMIN que não cabem na barra. */
+.mobile-more-menu {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--mobile-nav-height, 76px) + 12px);
+  z-index: 60;
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.mobile-more-menu a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.mobile-more-menu a[aria-current='page'] {
+  background: var(--green);
+  color: var(--white);
 }

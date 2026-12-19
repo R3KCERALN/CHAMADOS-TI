@@ -396,12 +396,20 @@ for (const width of [390, 1440]) {
       );
       const labels =
         role === 'admin'
-          ? ['Visão geral', 'Chamados', '+ Rápido', 'Estoque', 'Administração', 'Indicadores']
+          ? ['Visão geral', 'Chamados', '+ Rápido', 'Estoque']
           : ['Meus chamados', '+ Abrir chamado', 'Estoque', 'Indicadores'];
       for (const name of labels)
         await expect(
           mobile.getByRole('link', { name, exact: true, includeHidden: true }),
         ).toHaveCount(1);
+      if (role === 'admin' && width < 1024) {
+        // Administração, Indicadores e Relatórios ficam no menu Mais.
+        await mobile.getByRole('button', { name: 'Mais', exact: true }).click();
+        const more = page.locator('#mobile-more-menu');
+        for (const name of ['Administração', 'Indicadores', 'Relatórios'])
+          await expect(more.getByRole('link', { name, exact: true })).toHaveCount(1);
+        await mobile.getByRole('button', { name: 'Mais', exact: true }).click();
+      }
       if (role === 'admin') await expect(mobile.locator('a[href="/chamados/novo"]')).toHaveCount(0);
       else await expect(mobile.locator('a[href="/chamados/novo"]')).toHaveClass(/quick/);
       const screens =

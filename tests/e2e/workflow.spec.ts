@@ -131,7 +131,12 @@ test('cenário completo no navegador: admin, funcionário, TI, histórico e aten
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/admin/usuarios');
   expect(await page.locator('.mobile-nav a').count()).toBeLessThanOrEqual(6);
-  await expect(page.locator('.mobile-nav a[aria-current="page"]')).toHaveText('Admin');
+  await expect(page.locator('.mobile-nav button.active')).toHaveText('Mais');
+  await page.getByRole('button', { name: 'Mais', exact: true }).click();
+  await expect(page.locator('#mobile-more-menu a[aria-current="page"]')).toHaveText(
+    'Administração',
+  );
+  await page.getByRole('button', { name: 'Mais', exact: true }).click();
   const mobileNavigation = page.locator('.mobile-nav');
   expect(
     await mobileNavigation.evaluate(
