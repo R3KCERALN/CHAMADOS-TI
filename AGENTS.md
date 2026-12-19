@@ -4,7 +4,8 @@
 
 - Monólito Next.js 16/App Router, React, TS strict, Tailwind 4, Prisma 7/adapter-pg, PostgreSQL 17, npm. Webpack em dev/build por incompatibilidade local do Turbopack; validar antes de trocar.
 - Sistema fechado: sem signup/auth externa, SaaS comercial, IA, microserviços, offline completo, integrações, reabertura fora da confirmação do solicitante, ranking/score. Deploy externo só mediante pedido.
-- Estoque único de ferramentas e materiais de manutenção (sem preço, fornecedor, compra ou vários locais): leia `docs/superpowers/specs/2026-11-10-estoque-design.md`.
+- Estoque único de ferramentas e materiais de manutenção (sem preço, fornecedor, compra ou vários locais): leia `docs/superpowers/specs/2026-11-10-estoque-design.md`. A regra "sem compra" continua valendo para o estoque.
+- Pedidos de compra são só registro: filial, local de uso, item, quantidade, motivo, orçamento opcional de um arquivo e decisão do ADMIN. Sem preço, fornecedor ou compra no sistema.
 
 ## Segurança e permissões
 
@@ -16,7 +17,7 @@
 - Veículos: `Vehicle` por organização, cadastro só ADMIN em `/admin/veiculos` (código “placa ou código” imutável, descrição até 40 caracteres, só desativar). `Ticket.vehicleId` é obrigatório na equipe FROTA; TI/ADMIN corrigem com o evento `VEICULO_ALTERADO`; chamado da Frota não é resolvido sem veículo. Histórico só para ADMIN/GESTOR em `/gestor/veiculos` (GESTOR não tem link para o detalhe do chamado).
 - Resolver (`changeStatus`) exige complexidade (a do chamado ou a enviada, que gera `COMPLEXIDADE_ALTERADA`) e relatório de resolução de 10 a 1000 caracteres, para técnico e ADMIN; a regra é do servidor, o formulário só a espelha.
 - Confirmação de resolução: só o solicitante (`requesterId`) responde “Resolveu”/“Continua com problema”; ADMIN, técnicos e outros funcionários recebem 404. Prazo de 3 dias; quem resolveu o próprio chamado ou não tem solicitante com conta não passa por confirmação (status nulo).
-- Mutações: Server Actions ou endpoints push, com Origin contra APP_URL; nunca GET, exceto `GET /api/operacao/agendada` na Vercel, autenticado exclusivamente por Bearer CRON_SECRET em tempo constante (sem sessão/Origin, no-store). Exceção às Server Actions: `POST /api/estoque/uso-avulso` (foto), com Origin contra APP_URL. Preservar login com limite persistente/erro genérico e erros sem stack trace.
+- Mutações: Server Actions ou endpoints push, com Origin contra APP_URL; nunca GET, exceto `GET /api/operacao/agendada` na Vercel, autenticado exclusivamente por Bearer CRON_SECRET em tempo constante (sem sessão/Origin, no-store). Exceções às Server Actions: `POST /api/estoque/uso-avulso` (foto) e `POST /api/pedidos-compra` (criação com orçamento opcional, multipart), ambos com Origin contra APP_URL. Preservar login com limite persistente/erro genérico e erros sem stack trace.
 - Senhas/PINs **6–128 caracteres**, inclusive só números, com Argon2id; parâmetros e sessão conforme README § Segurança/Modelo de dados. Novas/redefinidas exigem troca; alterações de usuário/senha revogam sessões. Persistir só hash do token; cookies HttpOnly/Lax, Secure fora de localhost; validade 8 h.
 
 ## Persistência e concorrência
