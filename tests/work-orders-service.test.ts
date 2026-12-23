@@ -1,5 +1,6 @@
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { Role } from '../src/generated/prisma/client';
 import { randomBytes } from 'node:crypto';
 import sharp from 'sharp';
 import { db } from '../src/lib/db';
