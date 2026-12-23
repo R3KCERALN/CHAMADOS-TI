@@ -151,7 +151,7 @@ async function openFromForm(page: Page, model: string, customerName: string, pdf
 
 async function technicianQueue(page: Page, status = '') {
   await page.goto('/os');
-  await page.getByLabel('Técnico responsável', { exact: true }).selectOption(users.tech.id);
+  await page.getByLabel('Técnico', { exact: true }).selectOption(users.tech.id);
   await page.getByLabel('Status', { exact: true }).selectOption(status);
   await page.getByRole('button', { name: 'Filtrar', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`assigneeId=${users.tech.id}`));

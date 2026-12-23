@@ -48,8 +48,8 @@ export default async function WorkOrdersPage({
         )}
       </div>
       <form className="filters" method="get" action="/os">
-        <label htmlFor="os-status">
-          Status
+        <div className="field">
+          <label htmlFor="os-status">Status</label>
           <select id="os-status" name="status" defaultValue={filters.status || ''}>
             <option value="">Todos</option>
             {Object.entries(workOrderStatusLabels).map(([value, label]) => (
@@ -58,9 +58,9 @@ export default async function WorkOrdersPage({
               </option>
             ))}
           </select>
-        </label>
-        <label htmlFor="os-assignee">
-          Técnico
+        </div>
+        <div className="field">
+          <label htmlFor="os-assignee">Técnico</label>
           <select id="os-assignee" name="assigneeId" defaultValue={filters.assigneeId || ''}>
             <option value="">Todos</option>
             {technicians.map((tech) => (
@@ -70,7 +70,7 @@ export default async function WorkOrdersPage({
               </option>
             ))}
           </select>
-        </label>
+        </div>
         <button type="submit" className="button secondary">
           Filtrar
         </button>
