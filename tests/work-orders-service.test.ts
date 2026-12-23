@@ -671,6 +671,10 @@ test('retenção apaga nome, telefone e anexo com 45/46 dias, preservando 44 dia
     assert.equal(stored.customerName, null);
     assert.equal(stored.customerPhone, null);
     assert.equal(stored.attachment, null);
+    // Textos livres são apagados junto com os dados pessoais.
+    assert.equal(stored.reportedDefect, null);
+    assert.equal(stored.assessment, null);
+    assert.equal(stored.conclusion, null);
     assert.equal(stored.personalDataPurgedAt?.getTime(), purgeNow.getTime());
     assert.equal(stored.productType, 'Televisor');
     const purged = (await events(order.id)).filter(
@@ -683,6 +687,7 @@ test('retenção apaga nome, telefone e anexo com 45/46 dias, preservando 44 dia
   for (const order of [recent, opened, other]) {
     const stored = await db.workOrder.findUniqueOrThrow({ where: { id: order.id } });
     assert.equal(stored.customerName, 'Cliente fictício OS');
+    assert.ok(stored.reportedDefect);
     assert.equal(stored.personalDataPurgedAt, null);
     assert.equal(await db.workOrderAttachment.count({ where: { workOrderId: order.id } }), 1);
   }

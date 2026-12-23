@@ -527,7 +527,15 @@ export async function purgeExpiredWorkOrderPersonalData(
         if (!rows.length) return false;
         const changed = await tx.workOrder.updateMany({
           where: { id, ...where },
-          data: { customerName: null, customerPhone: null, personalDataPurgedAt: now },
+          data: {
+            customerName: null,
+            customerPhone: null,
+            // Textos livres podem trazer dados do cliente; são apagados junto com a retenção.
+            reportedDefect: null,
+            assessment: null,
+            conclusion: null,
+            personalDataPurgedAt: now,
+          },
         });
         if (changed.count !== 1) return false;
         await tx.workOrderAttachment.deleteMany({

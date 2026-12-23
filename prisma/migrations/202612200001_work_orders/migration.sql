@@ -16,7 +16,7 @@ CREATE TABLE "WorkOrder" (
  "productBrand" TEXT NOT NULL,
  "productModel" TEXT NOT NULL,
  "serialNumber" TEXT,
- "reportedDefect" TEXT NOT NULL,
+ "reportedDefect" TEXT,
  "customerName" TEXT,
  "customerPhone" TEXT,
  "personalDataPurgedAt" TIMESTAMP(3),

@@ -129,7 +129,9 @@ export default async function WorkOrderPage({
       </section>
       <section className="panel padded">
         <h2>Defeito relatado</h2>
-        <p className="description">{order.reportedDefect}</p>
+        <p className="description">
+          {order.reportedDefect ?? 'Texto removido pela retenção de dados.'}
+        </p>
       </section>
       {order.assessment && (
         <section className="panel padded">

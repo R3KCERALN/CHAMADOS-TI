@@ -706,7 +706,7 @@ model WorkOrder {
   productBrand String
   productModel String
   serialNumber String?
-  reportedDefect String
+  reportedDefect String?
   customerName String?
   customerPhone String?
   personalDataPurgedAt DateTime?
