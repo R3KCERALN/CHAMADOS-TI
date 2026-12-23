@@ -35,30 +35,37 @@
   --entry-action-gap: 12px;
 }
 
-/* Purchase forms share the existing controls, with 48px touch targets. */
+/* Purchase and work-order pages share the existing controls, with 48px touch targets. */
 .purchase-page input,
 .purchase-page select,
-.purchase-page .back-link {
+.purchase-page .back-link,
+.work-order-page input,
+.work-order-page select,
+.work-order-page .back-link {
   min-height: 48px;
 }
 
-.purchase-fields {
+.purchase-fields,
+.work-order-fields {
   border: 0;
   padding: 0;
   margin: 0;
   min-width: 0;
 }
 
-.purchase-text {
+.purchase-text,
+.work-order-text {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.purchase-page .field {
+.purchase-page .field,
+.work-order-page .field {
   min-width: 0;
 }
 
-.purchase-page .filters {
+.purchase-page .filters,
+.work-order-page .filters {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
@@ -66,12 +73,34 @@
   margin-bottom: 24px;
 }
 
-.purchase-page .filters label {
+.purchase-page .filters label,
+.work-order-page .filters label {
   display: flex;
   flex: 1 1 200px;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+}
+
+.work-order-priority {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.work-order-permission {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.work-order-permission input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  flex-shrink: 0;
 }
 
 @media (max-width: 700px) {
