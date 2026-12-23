@@ -6,6 +6,7 @@ import { cleanupPushBookkeeping, dispatchPushBatch } from './push-worker';
 import { runConfirmationSweep } from './confirmation-sweep';
 import { purgeExpiredPhotos } from './stock-review';
 import { purgeChatPhotos } from './ticket-photos';
+import { purgeExpiredWorkOrderPersonalData } from './work-orders';
 
 export function scheduledAuthorized(authorization: string | null, secret?: string): boolean {
   if (!validCronSecret(secret) || !authorization) return false;
@@ -22,6 +23,7 @@ export async function runScheduledMaintenance(
   pushJobs: number;
   photosPurged: number;
   chatPhotosPurged: number;
+  workOrderPersonalDataPurged: number;
   databaseBytes: number;
   confirmationsClosed: number;
   confirmationReminders: number;
@@ -42,6 +44,12 @@ export async function runScheduledMaintenance(
   } catch {
     console.error('chat_photo_purge_failed');
   }
+  let workOrderPersonalDataPurged = 0;
+  try {
+    workOrderPersonalDataPurged = await purgeExpiredWorkOrderPersonalData(options.now);
+  } catch {
+    console.error('work_order_personal_data_purge_failed');
+  }
   let pushJobs = 0,
     batch: number;
   do {
@@ -57,6 +65,7 @@ export async function runScheduledMaintenance(
     pushJobs,
     photosPurged,
     chatPhotosPurged,
+    workOrderPersonalDataPurged,
     databaseBytes: Number(size.bytes),
     confirmationsClosed: confirmations.closed,
     confirmationReminders: confirmations.reminded,

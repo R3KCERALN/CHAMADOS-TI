@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { db } from '../src/lib/db';
 import { stockFixture } from './stock-fixtures';
-import { syntheticCnpj } from './fixtures';
+import { syntheticCnpj, teamId } from './fixtures';
+import { APP_ORGANIZATION_ID } from '../src/lib/config';
 import { createTicket, claimTicket, changeStatus } from '../src/lib/services';
 import { createItem, recordOffTicketUse } from '../src/lib/stock-service';
 import { reviewAuthorization } from '../src/lib/stock-review';
@@ -215,3 +216,91 @@ for (const fails of [false, true]) {
     },
   );
 }
+
+test('rodada informa contador da retenção de OS e usa a data recebida', async () => {
+  assert.match(new URL(process.env.DATABASE_URL!).pathname, /^\/central_test_\d+_[a-f0-9]{8}$/);
+  const organizationId = APP_ORGANIZATION_ID;
+  const department = await db.department.create({
+    data: { organizationId, name: `Retenção ${randomUUID()}` },
+  });
+  const user = await db.user.create({
+    data: {
+      organizationId,
+      departmentId: department.id,
+      name: 'Técnico fictício de retenção',
+      username: `os.cron.${randomUUID().replaceAll('-', '').slice(0, 24)}`,
+      role: 'TI',
+      teamId: await teamId(organizationId, 'MANUTENCAO'),
+      passwordHash: 'unused-scheduled-test-hash',
+    },
+  });
+  // A fixed past date isolates this candidate from fixtures created by other test files.
+  const now = new Date('2000-06-01T12:00:00Z');
+  const order = await db.workOrder.create({
+    data: {
+      organizationId,
+      openedById: user.id,
+      assigneeId: user.id,
+      productType: 'Televisor',
+      productBrand: 'Marca fictícia',
+      productModel: 'Modelo de teste',
+      reportedDefect: 'Aparelho não liga na tomada.',
+      customerName: 'Cliente fictício',
+      customerPhone: '(91) 90000-0000',
+      priorityPosition: 1,
+      status: 'CONCLUIDA',
+      concludedAt: new Date(now.getTime() - 46 * 86400000),
+      attachment: {
+        create: {
+          organizationId,
+          kind: 'PDF',
+          mime: 'application/pdf',
+          data: new Uint8Array(Buffer.from('%PDF-1.7\n')),
+          size: 9,
+        },
+      },
+    },
+  });
+  const result = await runScheduledMaintenance({ dispatch: async () => 0, now });
+  assert.equal(result.workOrderPersonalDataPurged, 1);
+  const purged = await db.workOrder.findUniqueOrThrow({
+    where: { id: order.id },
+    include: { attachment: true, events: true },
+  });
+  assert.equal(purged.customerName, null);
+  assert.equal(purged.customerPhone, null);
+  assert.equal(purged.attachment, null);
+  assert.equal(purged.personalDataPurgedAt?.getTime(), now.getTime());
+  assert.equal(
+    purged.events.filter((event) => event.type === 'DADOS_PESSOAIS_REMOVIDOS').length,
+    1,
+  );
+});
+
+test('falha da retenção de OS não impede confirmações, push, limpeza nem expurgo de fotos', async () => {
+  const delegate = db.workOrder as unknown as { findMany: unknown };
+  const original = delegate.findMany;
+  delegate.findMany = () => Promise.reject(new Error('falha simulada'));
+  const log = mock.method(console, 'error', () => {});
+  let dispatched = 0;
+  try {
+    const result = await runScheduledMaintenance({
+      dispatch: async () => (++dispatched === 1 ? 2 : 0),
+    });
+    assert.equal(result.workOrderPersonalDataPurged, 0);
+    assert.equal(result.pushJobs, 2);
+    assert.equal(dispatched, 2);
+    assert.equal(typeof result.confirmationsClosed, 'number');
+    assert.equal(typeof result.confirmationReminders, 'number');
+    assert.equal(typeof result.photosPurged, 'number');
+    assert.equal(typeof result.chatPhotosPurged, 'number');
+    assert.ok(result.databaseBytes > 0);
+    assert.deepEqual(
+      log.mock.calls.map((call) => call.arguments),
+      [['work_order_personal_data_purge_failed']],
+    );
+  } finally {
+    delegate.findMany = original;
+    log.mock.restore();
+  }
+});
