@@ -105,6 +105,26 @@ enum PurchaseAttachmentKind {
   PDF
   IMAGEM
 }
+enum WorkOrderStatus {
+  ABERTA
+  EM_AVALIACAO
+  EM_MANUTENCAO
+  EM_VISITA_TECNICA
+  CONCLUIDA
+}
+enum WorkOrderAttachmentKind {
+  PDF
+  IMAGEM
+}
+enum WorkOrderEventType {
+  CRIADA
+  ETAPA_ALTERADA
+  ATRIBUIDA
+  PRIORIDADE_ALTERADA
+  AVALIACAO_REGISTRADA
+  CONCLUIDA
+  DADOS_PESSOAIS_REMOVIDOS
+}
 model Category {
   organizationId String
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
@@ -168,6 +188,7 @@ model User {
   auditActions       UserAudit[] @relation("AuditActor")
   auditSubjects      UserAudit[] @relation("AuditSubject")
   stockKeeper        Boolean @default(false)
+  podeAbrirOS        Boolean @default(false)
   heldStockItems     StockItem[] @relation("StockHolder")
   stockMovements     StockMovement[] @relation("StockMovementActor")
   targetedStockMovements StockMovement[] @relation("StockMovementTarget")
@@ -176,6 +197,9 @@ model User {
   stockItemAudits    StockItemAudit[]
   purchaseRequests PurchaseRequest[] @relation("PurchaseRequester")
   purchaseDecisions PurchaseRequest[] @relation("PurchaseDecider")
+  openedWorkOrders WorkOrder[] @relation("WorkOrderOpenedBy")
+  assignedWorkOrders WorkOrder[] @relation("WorkOrderAssignee")
+  workOrderEvents WorkOrderEvent[] @relation("WorkOrderEventActor")
   @@index([departmentId])
   @@index([role, active])
   @@index([organizationId, role, active])
@@ -372,6 +396,8 @@ model Organization {
   vehicles Vehicle[]
   purchaseRequests PurchaseRequest[]
   purchaseRequestAttachments PurchaseRequestAttachment[]
+  workOrders WorkOrder[]
+  workOrderAttachments WorkOrderAttachment[]
 }
 model Team {
   id String @id @default(cuid())
@@ -664,4 +690,67 @@ model PurchaseRequestAttachment {
   data Bytes
   originalName String?
   createdAt DateTime @default(now())
+}
+
+// Work-order CHECKs and organization triggers live in
+// prisma/migrations/202612200001_work_orders.
+model WorkOrder {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  openedById String
+  openedBy User @relation("WorkOrderOpenedBy", fields: [openedById], references: [id], onDelete: Restrict)
+  assigneeId String
+  assignee User @relation("WorkOrderAssignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+  productType String
+  productBrand String
+  productModel String
+  serialNumber String?
+  reportedDefect String
+  customerName String?
+  customerPhone String?
+  personalDataPurgedAt DateTime?
+  status WorkOrderStatus @default(ABERTA)
+  assessment String?
+  conclusion String?
+  priorityPosition Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  concludedAt DateTime?
+  attachment WorkOrderAttachment?
+  events WorkOrderEvent[]
+  @@index([organizationId, status, createdAt])
+  @@index([assigneeId, status, priorityPosition])
+  @@index([openedById, createdAt])
+  @@index([status, concludedAt])
+}
+
+model WorkOrderAttachment {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  workOrderId String @unique
+  workOrder WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Restrict)
+  kind WorkOrderAttachmentKind
+  mime String
+  size Int
+  data Bytes
+  originalName String?
+  createdAt DateTime @default(now())
+}
+
+model WorkOrderEvent {
+  id String @id @default(cuid())
+  workOrderId String
+  workOrder WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Restrict)
+  // Scheduled retention has no authenticated actor.
+  actorId String?
+  actor User? @relation("WorkOrderEventActor", fields: [actorId], references: [id], onDelete: Restrict)
+  type WorkOrderEventType
+  fromStatus WorkOrderStatus?
+  toStatus WorkOrderStatus?
+  note String?
+  createdAt DateTime @default(now())
+  @@index([workOrderId, createdAt])
+  @@index([actorId])
 }
