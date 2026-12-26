@@ -26,10 +26,12 @@ export function Shell({
   children,
   lowStock = 0,
   releaseNotes,
+  showWorkOrders = false,
 }: {
   user: { id: string; name: string; role: Role };
   children: React.ReactNode;
   lowStock?: number;
+  showWorkOrders?: boolean;
   releaseNotes?: { id: string; title: string; cards: Omit<ReleaseCard, 'roles'>[] } | null;
 }) {
   return (
@@ -39,7 +41,7 @@ export function Shell({
           <Link href="/" className="brand-link" aria-label="Central de Suporte, início">
             <Brand />
           </Link>
-          <AppNavigation role={user.role} lowStock={lowStock} />
+          <AppNavigation role={user.role} lowStock={lowStock} showWorkOrders={showWorkOrders} />
         </aside>
         <div className="workspace">
           <header className="topbar">
@@ -68,7 +70,7 @@ export function Shell({
               </form>
             </div>
           </header>
-          <MobileNavigation role={user.role} lowStock={lowStock} />
+          <MobileNavigation role={user.role} lowStock={lowStock} showWorkOrders={showWorkOrders} />
           <main id="main" className="main-content">
             <PushControl userId={user.id} />
             {children}

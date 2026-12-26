@@ -14,6 +14,7 @@ import {
   Boxes,
   ClipboardList,
   MoreHorizontal,
+  Wrench,
 } from 'lucide-react';
 import type { Role } from '@/generated/prisma/client';
 import { isRequesterRole } from '@/lib/requester';
@@ -36,11 +37,19 @@ function current(pathname: string, item: Item) {
   return pathname.startsWith(item.activePrefix || item.href);
 }
 
-export function AppNavigation({ role, lowStock = 0 }: { role: Role; lowStock?: number }) {
+export function AppNavigation({
+  role,
+  lowStock = 0,
+  showWorkOrders = false,
+}: {
+  role: Role;
+  lowStock?: number;
+  showWorkOrders?: boolean;
+}) {
   const pathname = usePathname();
   const stockCount = useStockCount(lowStock);
   const tech = role === 'TI' || role === 'ADMIN';
-  const items = navigationItems(role).filter((item) => !item.quick);
+  const items = navigationItems(role, showWorkOrders).filter((item) => !item.quick);
   return (
     <>
       <nav className="desktop-nav" aria-label="Navegação principal">
@@ -93,7 +102,7 @@ export function AppNavigation({ role, lowStock = 0 }: { role: Role; lowStock?: n
   );
 }
 
-function navigationItems(role: Role): Item[] {
+function navigationItems(role: Role, showWorkOrders: boolean): Item[] {
   return [
     ...(role === 'GESTOR'
       ? []
@@ -121,6 +130,9 @@ function navigationItems(role: Role): Item[] {
       : []),
     ...(['TI', 'ADMIN'].includes(role)
       ? [{ href: '/pedidos', label: 'Pedidos', icon: ClipboardList }]
+      : []),
+    ...(role === 'ADMIN' || (role !== 'GESTOR' && showWorkOrders)
+      ? [{ href: '/os', label: 'OS', icon: Wrench }]
       : []),
     ...(role === 'ADMIN'
       ? [
@@ -151,12 +163,20 @@ function navigationItems(role: Role): Item[] {
   ];
 }
 
-export function MobileNavigation({ role, lowStock = 0 }: { role: Role; lowStock?: number }) {
+export function MobileNavigation({
+  role,
+  lowStock = 0,
+  showWorkOrders = false,
+}: {
+  role: Role;
+  lowStock?: number;
+  showWorkOrders?: boolean;
+}) {
   const pathname = usePathname();
   const stockCount = useStockCount(lowStock);
   const tech = role === 'TI' || role === 'ADMIN';
   const mobileItems: Item[] = [
-    ...navigationItems(role),
+    ...navigationItems(role, showWorkOrders),
     ...(tech ? [{ href: '/atendimento-rapido', label: '+ Rápido', icon: Plus, quick: true }] : []),
   ];
   if (tech) {

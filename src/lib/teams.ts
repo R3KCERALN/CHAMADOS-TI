@@ -2,9 +2,9 @@ import { db } from './db';
 import { AppError } from './errors';
 import { Prisma } from '@/generated/prisma/client';
 type Tx = Prisma.TransactionClient;
-export const TEAM_KEYS = ['TI', 'ELETRICA', 'FROTA', 'OBRAS'] as const;
+export const TEAM_KEYS = ['TI', 'ELETRICA', 'FROTA', 'OBRAS', 'MANUTENCAO'] as const;
 export type TeamKey = (typeof TEAM_KEYS)[number];
-// Frota/Obras ficam ocultas até o planejamento ser concluído; para ligar, acrescente a chave aqui.
+// Frota/Obras/Manutenção ficam ocultas até a habilitação explícita de cada equipe.
 export const ENABLED_TEAM_KEYS: readonly TeamKey[] = ['TI', 'ELETRICA'];
 export function enabledTeamKeys(env: NodeJS.ProcessEnv = process.env): readonly TeamKey[] {
   if (
@@ -26,6 +26,7 @@ export const teamLabels: Record<TeamKey, string> = {
   ELETRICA: 'Elétrica',
   FROTA: 'Frota',
   OBRAS: 'Obras',
+  MANUTENCAO: 'Manutenção',
 };
 const isTeamKey = (key: string): key is TeamKey => (TEAM_KEYS as readonly string[]).includes(key);
 export async function teamOptions(

@@ -9,6 +9,7 @@ import { publicUserSelect } from '@/lib/auth-service';
 import { ActionForm, FieldError, Submit } from '@/components/form';
 import { UserFields } from '@/components/user-fields';
 import { updateUserAction, resetPasswordAction } from '@/app/actions';
+import { workOrderPermissionAction } from '../os-permission-action';
 export default async function EditUserPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requireUser();
   if (actor.role !== 'ADMIN') notFound();
@@ -16,7 +17,13 @@ export default async function EditUserPage({ params }: { params: Promise<{ id: s
   const [user, departments] = await Promise.all([
     db.user.findUnique({
       where: { id, organizationId: actor.organizationId },
-      select: { ...publicUserSelect, teamId: true, companyAccess: true, unitAccess: true },
+      select: {
+        ...publicUserSelect,
+        podeAbrirOS: true,
+        teamId: true,
+        companyAccess: true,
+        unitAccess: true,
+      },
     }),
     db.department.findMany({
       where: { active: true, organizationId: actor.organizationId },
@@ -44,6 +51,21 @@ export default async function EditUserPage({ params }: { params: Promise<{ id: s
           <input type="hidden" name="id" value={id} />
           <UserFields companies={companies} departments={departments} teams={teams} user={user} />
           <Submit>Salvar alterações</Submit>
+        </ActionForm>
+      </section>
+      <section className="panel padded reset-panel">
+        <h2>Ordens de serviço</h2>
+        <ActionForm action={workOrderPermissionAction}>
+          <input type="hidden" name="id" value={id} />
+          <label className="work-order-permission">
+            <input type="checkbox" name="podeAbrirOS" defaultChecked={user.podeAbrirOS} />
+            <span>Pode abrir OS</span>
+          </label>
+          <p className="field-hint">
+            Permite registrar ordens de serviço de clientes. O perfil Gestor não acessa este módulo.
+            Alterar esta permissão encerra as sessões da pessoa.
+          </p>
+          <Submit className="button secondary">Salvar permissão de OS</Submit>
         </ActionForm>
       </section>
       <section className="panel padded reset-panel">
