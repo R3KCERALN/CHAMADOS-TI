@@ -1,8 +1,8 @@
 # OS da Manutenção — plano de implementação
 
-> Spec: `docs/superpowers/specs/2026-12-19-os-manutencao-design.md` (aprovada, com retenção de 45 dias). Execução: agente Codex no Orca escreve cada task; Claude revisa e roda os testes com banco.
+> Spec: `docs/superpowers/specs/2026-12-19-os-manutencao-design.md` (aprovada, com retenção de 60 dias). Execução: agente Codex no Orca escreve cada task; Claude revisa e roda os testes com banco.
 
-**Goal:** o Paulo Henrique Portela (único com `podeAbrirOS`) abre uma OS para um cliente, com produto, defeito, nome e telefone do cliente, pedido (PDF ou imagem) e técnico da Manutenção. O técnico avalia, organiza a prioridade das suas OS, executa, faz visita técnica se preciso e conclui. Dados pessoais do cliente são apagados até 45 dias após a conclusão.
+**Goal:** o Paulo Henrique Portela (único com `podeAbrirOS`) abre uma OS para um cliente, com produto, defeito, nome e telefone do cliente, pedido (PDF ou imagem) e técnico da Manutenção. O técnico avalia, organiza a prioridade das suas OS, executa, faz visita técnica se preciso e conclui. Dados pessoais do cliente são apagados até 60 dias após a conclusão.
 
 **Architecture:** tabelas `WorkOrder`, `WorkOrderAttachment` e `WorkOrderEvent`; campo `User.podeAbrirOS`; nova equipe `MANUTENCAO` (trigger de criação por organização, como as demais). Serviço em `src/lib/work-orders.ts`. Abertura com anexo por API multipart (atômica). Páginas `/os`, `/os/novo`, `/os/[id]`. Marcação de `podeAbrirOS` na administração de usuários. Limpeza de dados pessoais na rotina agendada.
 
@@ -46,7 +46,7 @@
 - `reorderPriorities(actorId, orderedIds)`: só o responsável; só as OS dele não concluídas; reatribui posições 1..n em transação com row lock.
 - `reassignWorkOrder(actorId, id, newAssigneeId)`: ADMIN ou quem abriu; grava ATRIBUIDA.
 - `readWorkOrderAttachment(actorId, id)`: mesma regra de ver.
-- `purgeExpiredWorkOrderPersonalData(now, limit)`: OS CONCLUIDA com `concludedAt <= now - 45 dias` e `personalDataPurgedAt` nulo: zera nome e telefone, apaga anexo, grava `personalDataPurgedAt` e evento DADOS_PESSOAIS_REMOVIDOS. Falha de uma OS não interrompe as outras.
+- `purgeExpiredWorkOrderPersonalData(now, limit)`: OS CONCLUIDA com `concludedAt <= now - 60 dias` e `personalDataPurgedAt` nulo: zera nome e telefone, apaga anexo, grava `personalDataPurgedAt` e evento DADOS_PESSOAIS_REMOVIDOS. Falha de uma OS não interrompe as outras.
 - Testes DB (padrão de `tests/purchase-request-service.test.ts`): permissões por papel e por marcação; etapas fora de ordem recusadas; conclusão sem relatório recusada; reordenação 1..n sem buracos; técnico não reordena OS de outro; reatribuição só para técnico da MANUTENCAO ativo; retenção (46 dias apaga, 44 fica, OS não concluída nunca); cliente e telefone ausentes dos eventos.
 
 ## Task 3: Rotas de API e rotina agendada
@@ -72,5 +72,5 @@
 ## Task 5: e2e, documentação e validação
 
 - `tests/e2e/os-manutencao.spec.ts`: Paulo (com marcação) abre OS com PDF gerado no teste e atribui a técnico da MANUTENCAO; o técnico avalia, reordena, conclui; funcionário sem marcação e gestor não veem `/os`; equipe MANUTENCAO habilitada só no teste (como em `tests/e2e/veiculo-chamado.spec.ts`, via `ENABLED_TEAMS_OVERRIDE`).
-- `AGENTS.md`: setor Manutenção e OS (cliente externo, `podeAbrirOS`, retenção de 45 dias), exceção `POST /api/os`, e nota de que OS não tem pagamento nem compra.
+- `AGENTS.md`: setor Manutenção e OS (cliente externo, `podeAbrirOS`, retenção de 60 dias), exceção `POST /api/os`, e nota de que OS não tem pagamento nem compra.
 - Validação final: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`.

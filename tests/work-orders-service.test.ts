@@ -651,10 +651,10 @@ async function expired(days: number, assigneeId = local.tech.id) {
   });
 }
 
-test('retenção apaga nome, telefone e anexo com 45/46 dias, preservando 44 dias, abertas e outra organização', async () => {
-  const old = await expired(46),
-    boundary = await expired(45),
-    recent = await expired(44),
+test('retenção apaga nome, telefone e anexo com 60/61 dias, preservando 59 dias, abertas e outra organização', async () => {
+  const old = await expired(61),
+    boundary = await expired(60),
+    recent = await expired(59),
     opened = await create();
   const other = await createWorkOrder(
     foreign.opener.id,
@@ -697,8 +697,8 @@ test('retenção apaga nome, telefone e anexo com 45/46 dias, preservando 44 dia
 test('falha em uma retenção reverte OS/anexo/evento e não impede a próxima OS', async (t) => {
   // Limpa sobras de testes anteriores para que só as OS deste teste sejam candidatas.
   while (await purgeExpiredWorkOrderPersonalData(purgeNow, 2000)) {}
-  const one = await expired(48),
-    two = await expired(47);
+  const one = await expired(63),
+    two = await expired(62);
   // Gatilho descartável no banco de testes: a remoção do anexo da primeira OS falha.
   const trigger = `os_retencao_falha_${one.id.replace(/[^a-z0-9]/gi, '').slice(0, 20)}`;
   await db.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION ${trigger}() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -729,7 +729,7 @@ test('falha em uma retenção reverte OS/anexo/evento e não impede a próxima O
 
 test('retenção respeita limite e chamadas concorrentes não duplicam remoção nem evento', async () => {
   while (await purgeExpiredWorkOrderPersonalData(purgeNow, 2000)) {}
-  const orders = [await expired(50), await expired(49), await expired(48)];
+  const orders = [await expired(65), await expired(64), await expired(63)];
   assert.equal(await purgeExpiredWorkOrderPersonalData(purgeNow, 1), 1);
   const counts = await Promise.all([
     purgeExpiredWorkOrderPersonalData(purgeNow, 200),

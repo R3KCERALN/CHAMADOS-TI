@@ -87,7 +87,7 @@ O sistema não registra pagamento, valor nem forma de pagamento. O PDF do pedido
 
 ## Retenção de dados do cliente (decidido pelo dono)
 
-- Nome, telefone e o pedido (PDF ou imagem) são apagados **no máximo 45 dias depois da conclusão** da OS.
+- Nome, telefone e o pedido (PDF ou imagem) são apagados **no máximo 60 dias depois da conclusão** da OS.
 - A limpeza roda na rotina agendada: zera `customerName` e `customerPhone`, apaga o anexo e grava `personalDataPurgedAt`.
 - Também são apagados os textos livres, que podem conter dados do cliente: defeito relatado, avaliação e conclusão. Ficam o produto (tipo, marca, modelo, número de série), o status, as datas, a prioridade e os eventos.
 - OS não concluída não é apagada.

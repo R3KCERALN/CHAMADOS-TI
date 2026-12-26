@@ -249,7 +249,7 @@ test('rodada informa contador da retenção de OS e usa a data recebida', async 
       customerPhone: '(91) 90000-0000',
       priorityPosition: 1,
       status: 'CONCLUIDA',
-      concludedAt: new Date(now.getTime() - 46 * 86400000),
+      concludedAt: new Date(now.getTime() - 61 * 86400000),
       attachment: {
         create: {
           organizationId,

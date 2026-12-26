@@ -6,7 +6,7 @@
 - Sistema fechado: sem signup/auth externa, SaaS comercial, IA, microserviços, offline completo, integrações, reabertura fora da confirmação do solicitante, ranking/score. Deploy externo só mediante pedido.
 - Estoque único de ferramentas e materiais de manutenção (sem preço, fornecedor, compra ou vários locais): leia `docs/superpowers/specs/2026-11-10-estoque-design.md`. A regra "sem compra" continua valendo para o estoque.
 - Pedidos de compra são só registro: filial, local de uso, item, quantidade, motivo, orçamento opcional de um arquivo e decisão do ADMIN. Sem preço, fornecedor ou compra no sistema.
-- Manutenção atende clientes externos, fora da garantia do fabricante. A abertura de OS é restrita às pessoas marcadas com `podeAbrirOS`, sem pagamento nem compra no sistema; nome, telefone, pedido, defeito, avaliação e conclusão são apagados até 45 dias após a conclusão.
+- Manutenção atende clientes externos, fora da garantia do fabricante. A abertura de OS é restrita às pessoas marcadas com `podeAbrirOS`, sem pagamento nem compra no sistema; nome, telefone, pedido, defeito, avaliação e conclusão são apagados até 60 dias após a conclusão.
 
 ## Segurança e permissões
 
