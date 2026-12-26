@@ -430,6 +430,7 @@ export async function listTickets(
   )
     where.teamId = user.teamId ?? '';
   if (!isRequesterRole(user.role)) {
+    if (filter === 'todos') where.status = { not: 'RESOLVIDO' };
     if (filter === 'atendimento')
       Object.assign(where, { assigneeId: user.id, status: 'EM_ATENDIMENTO' });
     if (filter === 'minha-espera')

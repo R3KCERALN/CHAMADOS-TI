@@ -2,11 +2,14 @@ import { LIVE_POLL_MS } from '@/lib/config';
 import { LiveUpdates } from '@/components/live-updates';
 import { operationalRevision } from '@/lib/live-updates';
 import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { isRequesterRole } from '@/lib/requester';
 import { listTickets } from '@/lib/services';
-import { resetInvalidFilters } from '@/lib/invalid-filters';
+import { listTicketHistory } from '@/lib/ticket-history';
+import { AppError } from '@/lib/errors';
+import { resetInvalidFilters, INVALID_FILTER_NOTICE } from '@/lib/invalid-filters';
 import { InvalidFilterNotice } from '@/components/invalid-filter-notice';
 import { TicketList } from '@/components/tickets';
 import { Pagination } from '@/components/pagination';
@@ -21,6 +24,12 @@ import { organizationLabels as labels } from '@/lib/organization-labels';
 import { AutoApplyForm, UrlSyncedFields } from '@/components/filters/auto-apply-form';
 import { FilterDrawer } from '@/components/filters/filter-drawer';
 import { ActiveFilterChips } from '@/components/filters/active-filter-chips';
+import { HistoryTabs } from '@/components/history/tabs';
+import { HistoryPeriodFilter } from '@/components/history/period-filter';
+import { TicketHistoryTable } from '@/components/history/ticket-table';
+import { buildHistoryQuery } from '@/components/history/query';
+import historyStyles from '@/components/history/history.module.css';
+import type { Role } from '@/generated/prisma/client';
 export default async function TicketsPage({
   searchParams,
 }: {
@@ -31,6 +40,52 @@ export default async function TicketsPage({
   // `movida` is a one-shot notice: keep it out of the tab and pagination links.
   const { movida, ...params } = await searchParams,
     employee = isRequesterRole(user.role);
+  if (param(params, 'aba') === 'historico') {
+    if (employee) notFound();
+    const result = await listTicketHistory(user.id, params).catch((error) => {
+      if (error instanceof AppError && error.status === 404) notFound();
+      if (error instanceof AppError && error.status === 400)
+        redirect(`/chamados?aba=historico&aviso=${INVALID_FILTER_NOTICE}`);
+      throw error;
+    });
+    const technicians =
+      user.role === 'ADMIN'
+        ? await db.user.findMany({
+            where: { organizationId: user.organizationId, role: { in: ['TI', 'ADMIN'] } },
+            select: { id: true, name: true, active: true },
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+          })
+        : undefined;
+    return (
+      <>
+        <LiveUpdates initialRevision={revision} intervalMs={LIVE_POLL_MS} />
+        <TicketsHeading role={user.role} />
+        <HistoryTabs
+          path="/chamados"
+          params={params}
+          active="historico"
+          label="Visualização dos chamados"
+        />
+        <InvalidFilterNotice aviso={params.aviso} />
+        <HistoryPeriodFilter
+          key={buildHistoryQuery(params)}
+          path="/chamados"
+          params={params}
+          technicians={technicians}
+        />
+        <TicketHistoryTable items={result.items} total={result.total} />
+        <div className={historyStyles.pagination}>
+          <Pagination
+            path="/chamados"
+            params={params}
+            page={result.page}
+            total={result.total}
+            keyName="page"
+          />
+        </div>
+      </>
+    );
+  }
   const serverQuery = new URLSearchParams(
     Object.entries({ ...params, movida }).flatMap(([key, value]) =>
       (typeof value === 'string' ? [value] : (value ?? [])).map((item) => [key, item]),
@@ -143,35 +198,7 @@ export default async function TicketsPage({
   return (
     <>
       <LiveUpdates initialRevision={revision} intervalMs={LIVE_POLL_MS} />
-      <div className="page-heading">
-        <div>
-          <span className="eyebrow">ACOMPANHAMENTO</span>
-          <h1>{employee ? 'Meus chamados' : 'Chamados'}</h1>
-          <p>
-            {employee
-              ? 'Veja como está cada solicitação.'
-              : 'Uma fila organizada, um próximo passo claro.'}
-          </p>
-        </div>
-        {user.role === 'ADMIN' ? (
-          <div className="ticket-entry-actions">
-            <Link href="/atendimento-rapido" className="button primary">
-              <Plus size={18} /> Atendimento rápido
-            </Link>
-            <Link href="/chamados/novo" className="button secondary">
-              <Plus size={18} /> Abrir chamado
-            </Link>
-          </div>
-        ) : (
-          <Link
-            href={employee ? '/chamados/novo' : '/atendimento-rapido'}
-            className="button primary"
-          >
-            <Plus size={18} />
-            {employee ? 'Abrir chamado' : 'Atendimento rápido'}
-          </Link>
-        )}
-      </div>
+      <TicketsHeading role={user.role} />
       <InvalidFilterNotice aviso={params.aviso} />
       {movida === '1' && (
         <p className="notice success" role="status">
@@ -180,6 +207,12 @@ export default async function TicketsPage({
       )}
       {!employee && (
         <>
+          <HistoryTabs
+            path="/chamados"
+            params={params}
+            active="abertos"
+            label="Visualização dos chamados"
+          />
           <nav className="tabs" aria-label="Filtrar chamados">
             {[
               ['todos', 'Todos'],
@@ -310,5 +343,37 @@ export default async function TicketsPage({
       </section>
       <Pagination path="/chamados" params={params} page={page} total={total} />
     </>
+  );
+}
+
+function TicketsHeading({ role }: { role: Role }) {
+  const employee = isRequesterRole(role);
+  return (
+    <div className="page-heading">
+      <div>
+        <span className="eyebrow">ACOMPANHAMENTO</span>
+        <h1>{employee ? 'Meus chamados' : 'Chamados'}</h1>
+        <p>
+          {employee
+            ? 'Veja como está cada solicitação.'
+            : 'Uma fila organizada, um próximo passo claro.'}
+        </p>
+      </div>
+      {role === 'ADMIN' ? (
+        <div className="ticket-entry-actions">
+          <Link href="/atendimento-rapido" className="button primary">
+            <Plus size={18} /> Atendimento rápido
+          </Link>
+          <Link href="/chamados/novo" className="button secondary">
+            <Plus size={18} /> Abrir chamado
+          </Link>
+        </div>
+      ) : (
+        <Link href={employee ? '/chamados/novo' : '/atendimento-rapido'} className="button primary">
+          <Plus size={18} />
+          {employee ? 'Abrir chamado' : 'Atendimento rápido'}
+        </Link>
+      )}
+    </div>
   );
 }
