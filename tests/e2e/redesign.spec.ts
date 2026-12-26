@@ -126,7 +126,9 @@ test('fila distingue urgências abertas, mantém resolvido neutro e é acessíve
   const long = page.locator(`a.ticket-row[href="/chamados/${longId}"]`);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
-    await expect(page.locator('.ticket-row')).toHaveCount(5);
+    // A aba padrão "Em aberto" não mostra resolvidos; eles ficam no Histórico.
+    await expect(page.locator('.ticket-row')).toHaveCount(4);
+    await expect(resolved).toHaveCount(0);
     await expect(long.locator('h3')).toHaveText(longDescription.trim());
     await expect(long.locator('.location-badge')).toHaveText(`${longCompany} · ${longUnit}`);
     await expect(long.locator('.ticket-eyebrow')).toContainText(longDepartment);
@@ -143,22 +145,14 @@ test('fila distingue urgências abertas, mantém resolvido neutro e é acessíve
     }
     await expect(blocked.getByText('Bloqueado', { exact: true })).toBeVisible();
     await expect(partial.getByText('Parcial', { exact: true })).toBeVisible();
-    await expect(resolved).toHaveAttribute('data-urgency', 'BLOQUEADO');
-    await expect(resolved).not.toHaveAttribute('data-tinted');
-    await expect(resolved).not.toHaveClass(/ticket-row-urgent/);
-    await expect(resolved.locator('.ticket-urgency svg')).toHaveCount(0);
-    await expect(resolved.getByText('Bloqueado', { exact: true })).toHaveCount(0);
-    await expect(resolved).toContainText('Resolvido, aguardando confirmação');
     await expect(low).toHaveAttribute('data-urgency', 'BAIXO');
     await expect(low).not.toHaveAttribute('data-tinted');
     await expect(low).not.toHaveClass(/ticket-row-urgent/);
     await expect(low.locator('.ticket-urgency svg')).toHaveCount(0);
     await expect(low.locator('.sr-only')).toHaveText('Urgência baixa');
     await expect(low.locator('.sr-only')).toHaveCSS('position', 'absolute');
-    for (const row of [resolved, low]) {
-      await expect(row).toHaveCSS('border-left-width', '1px');
-    }
-    for (const row of [blocked, partial, resolved, low, long]) {
+    await expect(low).toHaveCSS('border-left-width', '1px');
+    for (const row of [blocked, partial, low, long]) {
       await expect(row.locator('h3')).toHaveCSS('font-size', '16px');
       expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await expect(row.locator('button, input, a')).toHaveCount(0);

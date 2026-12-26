@@ -1,0 +1,127 @@
+.tabs a,
+.pagination a,
+.ticketLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  min-width: 48px;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  align-items: end;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.filters input,
+.filters select,
+.filters button {
+  min-height: 48px;
+  width: 100%;
+  font-size: 16px;
+}
+
+.error {
+  grid-column: 1 / -1;
+}
+
+.table {
+  display: block;
+  white-space: normal;
+}
+
+.visuallyHidden,
+.table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.table tbody {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+}
+
+.table tr {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.table td {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.table td:first-child,
+.table .description {
+  grid-column: 1 / -1;
+}
+
+.cellLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.ticketLink {
+  align-self: start;
+  color: var(--green);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (min-width: 1000px) {
+  .table {
+    display: table;
+    table-layout: fixed;
+  }
+
+  .table thead {
+    position: static;
+    display: table-header-group;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+
+  .table tbody {
+    display: table-row-group;
+  }
+
+  .table tr {
+    display: table-row;
+    border: 0;
+  }
+
+  .table th,
+  .table td {
+    display: table-cell;
+    padding: 16px;
+    vertical-align: top;
+  }
+
+  .table th:nth-child(2) {
+    width: 28%;
+  }
+
+  .cellLabel {
+    display: none;
+  }
+}
