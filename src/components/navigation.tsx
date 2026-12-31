@@ -260,6 +260,7 @@ export function AdminNavigation({ showVehicles = false }: { showVehicles?: boole
     ['/admin/unidades', labels.units],
     ['/admin/categorias', 'Categorias'],
     ...(showVehicles ? [['/admin/veiculos', 'Veículos']] : []),
+    ['/admin/chaves-api', 'Chaves de API'],
   ];
   return (
     <nav className="admin-section-nav" aria-label="Cadastros da administração">
