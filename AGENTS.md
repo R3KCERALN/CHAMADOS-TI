@@ -59,7 +59,7 @@ Leia **`docs/metrics.md` antes de alterar consultas/CSV**. Implementação: `src
 ## Produção e validação
 
 - **`docs/production.md` antes de alterar deploy/recuperação**: Compose local só banco; alvo atual Vercel + Supabase, VPS Next persistente/PostgreSQL/Caddy como alternativa. APP_ENV=production exige HTTPS/Secure/VAPID e CRON_SECRET longo na Vercel (APP_HOSTING=vercel), ou worker persistente na VPS. Na Vercel, IP confiável vem de x-forwarded-for sobrescrito pela plataforma; na VPS, app sem porta pública e IP sobrescrito pelo Caddy. Limites de login por conta e IP. Produção apenas no ambiente Production; preview nunca recebe banco de produção.
-- Standalone sem secrets, SQL da aplicação sem DDL, migrations antes do app. Produção/demo/testes separados. Restore só em banco novo central_restore_*, revogando sessões/subscriptions/push pendente; nunca sobrescrever banco ativo ou desfazer migrations no rollback.
+- Standalone sem secrets, SQL da aplicação sem DDL, migrations antes do app. Produção/demo/testes separados. Restore só em banco novo central_restore_*, revogando sessões/subscriptions/push pendente e das chaves de API; nunca sobrescrever banco ativo ou desfazer migrations no rollback.
 - Seed fictício exclusivamente central_suporte_demo com SEED_DEMO=true.
 - Com PostgreSQL ativo: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`; dependências alteradas: `npm audit`. Testes só em banco descartável central_test_*; E2E usa build/porta 3100. README detalha execução.
 

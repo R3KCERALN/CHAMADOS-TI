@@ -57,7 +57,7 @@ supabase db dump --linked --data-only --use-copy --file "$BACKUP_DIR/data.sql"
 supabase db dump --linked --role-only --file "$BACKUP_DIR/roles.sql"
 ```
 
-Só continuar se todos terminarem com código zero, arquivos não vazios e armazenamento conferido. Backups contêm dados pessoais, fotos e hashes; restringir acesso e guardar também configuração/VAPID em cofre separado. Backup automático em nuvem ficou fora do MVP. Não restaurar por cima do banco ativo: recuperação exige destino novo, revisão de papéis/grants e revogação de sessões/subscriptions/push pendente, como na alternativa VPS. Não desfazer migrations.
+Só continuar se todos terminarem com código zero, arquivos não vazios e armazenamento conferido. Backups contêm dados pessoais, fotos e hashes; restringir acesso e guardar também configuração/VAPID em cofre separado. Backup automático em nuvem ficou fora do MVP. Não restaurar por cima do banco ativo: recuperação exige destino novo, revisão de papéis/grants e revogação de sessões/subscriptions/push pendente e das chaves de API, como na alternativa VPS. No banco restaurado, revogue as chaves com `UPDATE "ApiKey" SET "revokedAt" = NOW() WHERE "revokedAt" IS NULL;`. Não desfazer migrations.
 
 Com as variáveis de operação protegidas já carregadas:
 

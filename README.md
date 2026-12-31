@@ -196,7 +196,7 @@ FKs restritivas protegem o histórico. Índices cobrem fila, solicitante, respon
 
 Sistemas externos leem chamados, indicadores e equipes por `GET /api/v1/`. A API não altera nada. Desenho e campos: `docs/superpowers/specs/2026-12-31-api-leitura-design.md`.
 
-Criar a chave: o ADMIN abre `/admin/chaves-api`, cria a chave para o sistema e a guarda em cofre. A Central guarda só o hash; revogar a chave corta o acesso na hora. Depois de um restore de backup, crie as chaves de novo.
+Criar a chave: o ADMIN abre `/admin/chaves-api`, cria a chave para o sistema e a guarda em cofre. A chave é mostrada uma única vez, na criação. A Central guarda o hash e um prefixo de 11 caracteres; revogar a chave corta o acesso na hora. Depois de um restore de backup, crie as chaves de novo.
 
 Exemplos (troque `$CENTRAL_URL` pela URL da Central e `$CENTRAL_API_KEY` pela chave do sistema):
 
@@ -216,14 +216,14 @@ curl -H "Authorization: Bearer $CENTRAL_API_KEY" "$CENTRAL_URL/api/v1/equipes"
 
 Parâmetro desconhecido, repetido ou vazio dá 400. Limite: 120 consultas por minuto por chave.
 
-| Status | Quando                                                       | Corpo                                              |
-| ------ | ------------------------------------------------------------ | -------------------------------------------------- |
-| 200    | Consulta válida                                              | Dados em JSON                                      |
-| 400    | Parâmetro inválido, desconhecido ou repetido                 | `{"erro":"Parâmetros inválidos."}`                 |
-| 401    | Chave ausente, malformada, desconhecida, revogada ou inativa | `{"erro":"Não autorizado."}`                       |
-| 404    | Chamado inexistente ou de outra organização                  | `{"erro":"Chamado não encontrado."}`               |
-| 429    | Mais de 120 consultas por minuto (com `Retry-After`)         | `{"erro":"Limite de consultas excedido."}`         |
-| 500    | Falha interna                                                | `{"erro":"Não foi possível concluir a operação."}` |
+| Status | Quando                                                                      | Corpo                                              |
+| ------ | --------------------------------------------------------------------------- | -------------------------------------------------- |
+| 200    | Consulta válida                                                             | Dados em JSON                                      |
+| 400    | Parâmetro inválido, desconhecido, repetido ou vazio                         | `{"erro":"Parâmetros inválidos."}`                 |
+| 401    | Chave ausente, malformada, desconhecida ou revogada, ou organização inativa | `{"erro":"Não autorizado."}`                       |
+| 404    | Chamado inexistente ou de outra organização                                 | `{"erro":"Chamado não encontrado."}`               |
+| 429    | Mais de 120 consultas por minuto (com `Retry-After`)                        | `{"erro":"Limite de consultas excedido."}`         |
+| 500    | Falha interna                                                               | `{"erro":"Não foi possível concluir a operação."}` |
 
 ## Testes e verificações
 
