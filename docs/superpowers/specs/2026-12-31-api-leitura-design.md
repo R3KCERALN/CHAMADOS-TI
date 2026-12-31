@@ -50,19 +50,20 @@ Ficam de fora:
 - Veículo, OS de manutenção, estoque, pedidos de compra.
 - E-mail, usuário ou telefone de qualquer pessoa.
 - Nome de pessoa só aparece para usuários com papel TI ou ADMIN. Ator de outro papel sai como `null`.
+- Em `linhaDoTempo`, `ator` sai `null` nos eventos `CRIADO`, `CONFIRMADO` e `REABERTO`, mesmo quando quem agiu é TI ou ADMIN: o autor é quem abriu o chamado ou o solicitante (`src/lib/read-api.ts`, lista `REQUESTER_EVENTS`).
 
 Indicador indisponível sai como `null`, nunca `0` (regra de `docs/metrics.md`).
 
 ## Rotas
 
-Todas são `GET`. Todas aceitam `HEAD`, que executa o `GET` e conta no limite. Parâmetro desconhecido, repetido ou vazio dá 400, para que um erro de digitação não amplie a resposta. Datas e instantes saem em ISO UTC.
+Todas são `GET`. Todas aceitam `HEAD`, que executa o `GET` e conta no limite. Parâmetro desconhecido, repetido ou vazio dá 400, para que um erro de digitação não amplie a resposta. Instantes (campos `em`, `criadoEm`, `prazo` e parecidos) saem em ISO UTC. Duas exceções, que são horas locais de `APP_TIMEZONE` (padrão America/Belem): `periodo.inicio` e `periodo.fim` são datas `AAAA-MM-DD`, e `serie[].inicio` é `AAAA-MM-DD HH:MM`. Quem integra não deve tratá-las como UTC.
 
 ### GET /api/v1/chamados
 
 Parâmetros opcionais:
 
 - `status`: `NOVO`, `EM_ATENDIMENTO`, `AGUARDANDO` ou `RESOLVIDO`.
-- `equipe`: `TI`, `ELETRICA`, `FROTA`, `OBRAS` ou `MANUTENCAO`. Equipe oculta devolve lista vazia.
+- `equipe`: `TI`, `ELETRICA`, `FROTA`, `OBRAS` ou `MANUTENCAO`. Hoje, em produção, só TI e Elétrica estão habilitadas (`ENABLED_TEAM_KEYS` em `src/lib/teams.ts`); Frota, Obras e Manutenção ficam ocultas. Filtrar por equipe oculta devolve lista vazia.
 - `responsavel`: id de usuário.
 - `filial`: id de filial (Company).
 - `criado_de` e `criado_ate`: `AAAA-MM-DD`, em `APP_TIMEZONE`, inclusive, a partir de 1970.
@@ -76,7 +77,17 @@ Resposta:
 { "dados": [Item], "proximo": 123 }
 ```
 
-`proximo` é `null` na última página. Cada `Item` tem `numero`, `status`, `origem`, `impacto`, `motivoEspera`, `equipe` (`{chave, nome}`), `filial`, `unidade`, `setor`, `categoria`, `complexidade`, `responsavel` (`{id, nome}` ou `null`), `apoios` (`[{id, nome, equipe}]`), `criadoEm`, `iniciadoEm`, `resolvidoEm`, `atualizadoEm` e `confirmacao` (`{status, prazo, confirmadoEm}`).
+`proximo` é `null` na última página. Cada `Item`:
+
+- `numero` (inteiro), `status`, `origem`, `impacto`, `complexidade` e `motivoEspera`: texto. `complexidade` e `motivoEspera` podem ser `null`.
+- `equipe`: `{chave, nome}`, sempre presente.
+- `filial`: `{id, nome}` ou `null` (`id` é o que `?filial=` aceita).
+- `unidade`: `{id, nome}` ou `null`.
+- `setor` e `categoria`: texto ou `null`.
+- `responsavel`: `{id, nome}` ou `null`. Sai `null` também quando o responsável não é TI nem ADMIN.
+- `apoios`: lista de `{id, nome, equipe}`, onde `equipe` é `{chave, nome}` ou `null`. Só entram apoios de TI e ADMIN.
+- `criadoEm`, `iniciadoEm`, `resolvidoEm`, `atualizadoEm`: instante ISO UTC ou `null`.
+- `confirmacao`: `{status, prazo, confirmadoEm}`, todos podem ser `null`.
 
 ### GET /api/v1/chamados/{numero}
 
@@ -96,13 +107,27 @@ Parâmetros:
 - `inicio` e `fim`: `AAAA-MM-DD`. Só valem com `personalizado`, e são obrigatórios nele. Até cinco anos.
 - `equipe`: chave da equipe.
 
-A resposta traz `periodo`, `equipe`, `resumo`, `serie`, `porFilial`, `porUnidade`, `porSetor`, `porCategoria`, `porComplexidade`, `esperas`, `backlogPorIdade` e `maisAntigos`. Tempos saem em segundos. `pendentes`, `backlogPorIdade` e `maisAntigos` são o estado atual, sem corte de período (`docs/metrics.md`). `maisAntigos` tem até 10 itens.
+A resposta tem estas chaves:
 
-Atenção: o formato de `maisAntigos` é diferente do `Item` de `/api/v1/chamados`. Cada item traz `numero`, `status`, `equipe` (nome, como texto), `filial` (nome ou `null`), `unidade` (nome ou `null`), `setor` (nome, ou "Sem setor" quando não há setor, no lugar de `null`), `categoria`, `complexidade`, `criadoEm` e `idadeSegundos`. Não traz `responsavel` nem `apoios`.
+- `periodo`: `{chave, inicio, fim, fuso, agrupamento}`. `inicio` e `fim` são datas locais `AAAA-MM-DD`; `agrupamento` é como a `serie` é agrupada.
+- `equipe`: chave da equipe filtrada, ou `null`.
+- `resumo`: `abertos`, `resolvidos`, `pendentes`, `novos`, `emAtendimento`, `aguardando` e `historicoIncompleto` são números. `primeiraResposta`, `ateResolucao` e `cicloAtivo` são `{media, mediana, amostra}`: tempos em segundos, `media` e `mediana` são `null` sem amostra, e `amostra` é a quantidade de chamados usada.
+- `serie`: lista de `{inicio, abertos, resolvidos}`. `inicio` segue o formato de horas locais descrito acima.
+- `porFilial` e `porUnidade`: lista de `{id, nome, quantidade}`. `id` é `null` para "Sem filial" e "Sem unidade". Em `porUnidade`, o `nome` é "unidade — filial".
+- `porSetor`: lista de `{nome, quantidade}`. Chamado sem setor aparece como "Sem setor".
+- `porCategoria`: lista de `{id, nome, quantidade, segundosAtivos, medianaSegundosAtivos}`. `id` é `null` para "Sem categoria"; os dois tempos são `null` sem chamado resolvido.
+- `porComplexidade`: lista de `{nome, quantidade}`.
+- `esperas`: lista de `{motivo, quantidade, segundos}`. `segundos` é `null` quando indisponível.
+- `backlogPorIdade`: lista de `{nome, quantidade}`.
+- `maisAntigos`: até 10 itens, descritos abaixo.
+
+Tempos saem em segundos. `pendentes`, `backlogPorIdade` e `maisAntigos` são o estado atual, sem corte de período (`docs/metrics.md`).
+
+Atenção: `maisAntigos` tem formato diferente do `Item` de `/api/v1/chamados`. Em `Item`, `equipe`, `filial` e `unidade` são objetos. Em `maisAntigos`, são textos simples: `equipe` é o nome da equipe; `filial` e `unidade` são o nome ou `null`; `setor` é o nome, ou "Sem setor" quando não há setor (no lugar de `null`). Cada item traz `numero`, `status`, `equipe`, `filial`, `unidade`, `setor`, `categoria`, `complexidade`, `criadoEm` e `idadeSegundos` (`null` quando indisponível). Não traz `responsavel` nem `apoios`.
 
 ### GET /api/v1/equipes
 
-Sem parâmetros. Devolve `{"dados": [{chave, nome, tecnicos: [{id, nome}]}]}`, com as equipes da organização e os técnicos ativos de cada uma.
+Sem parâmetros. Devolve `{"dados": [{chave, nome, tecnicos: [{id, nome}]}]}`. Só entram equipes ativas e habilitadas (as mesmas da tela; hoje, em produção, TI e Elétrica). Frota, Obras e Manutenção não aparecem aqui. `tecnicos` são os técnicos ativos de cada equipe.
 
 ## Limite e erros
 
