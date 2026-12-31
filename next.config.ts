@@ -26,6 +26,8 @@ const config: NextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
         ],
       },
+      // Also covers the 405/OPTIONS answers Next generates for the read-only API.
+      { source: '/api/v1/:path*', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
       {
         source: '/sw.js',
         headers: [

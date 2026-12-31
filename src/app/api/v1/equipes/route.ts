@@ -1,0 +1,7 @@
+import { apiTeams, respondReadApi } from '@/lib/read-api';
+
+export const dynamic = 'force-dynamic';
+
+export function GET(request: Request) {
+  return respondReadApi(request, apiTeams);
+}

@@ -13,7 +13,7 @@ export function localDate(date: Date, zone = APP_TIMEZONE) {
   const get = (key: string) => parts.find((p) => p.type === key)!.value;
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
-function shiftDate(date: string, days: number) {
+export function shiftDate(date: string, days: number) {
   return new Date(Date.parse(`${date}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 }
 export function localMidnight(date: string, zone = APP_TIMEZONE) {
