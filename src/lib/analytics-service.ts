@@ -104,11 +104,19 @@ export async function analyticsOptions(actorId: string) {
 }
 export async function overview(actorId: string, input: SearchParams, now = new Date()) {
   const viewer = await managementAccess(actorId);
+  return organizationOverview(viewer.organizationId, input, now);
+}
+// organizationId must come from a trusted source (session actor or API key), never from a request.
+export async function organizationOverview(
+  organizationId: string,
+  input: SearchParams,
+  now = new Date(),
+) {
   const filters = analyticsFilters(input, now);
   const f = filters;
   const result = await db.$queryRaw<
     { data: Overview }[]
-  >(Prisma.sql`${metricsCTE(f, viewer.organizationId)},
+  >(Prisma.sql`${metricsCTE(f, organizationId)},
     opened AS (SELECT * FROM m WHERE opened_period),
     volumes AS (
       SELECT date_trunc(${f.grouping}, "createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${f.zone}) AS bucket,1 AS opened,0 AS resolved FROM m WHERE opened_period

@@ -200,6 +200,8 @@ model User {
   openedWorkOrders WorkOrder[] @relation("WorkOrderOpenedBy")
   assignedWorkOrders WorkOrder[] @relation("WorkOrderAssignee")
   workOrderEvents WorkOrderEvent[] @relation("WorkOrderEventActor")
+  createdApiKeys ApiKey[] @relation("ApiKeyCreator")
+  revokedApiKeys ApiKey[] @relation("ApiKeyRevoker")
   @@index([departmentId])
   @@index([role, active])
   @@index([organizationId, role, active])
@@ -398,6 +400,7 @@ model Organization {
   purchaseRequestAttachments PurchaseRequestAttachment[]
   workOrders WorkOrder[]
   workOrderAttachments WorkOrderAttachment[]
+  apiKeys ApiKey[]
 }
 model Team {
   id String @id @default(cuid())
@@ -753,4 +756,25 @@ model WorkOrderEvent {
   createdAt DateTime @default(now())
   @@index([workOrderId, createdAt])
   @@index([actorId])
+}
+
+// ApiKey CHECKs and the organization trigger live in prisma/migrations/202612310001_api_keys.
+model ApiKey {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  name String
+  // SHA-256 hex; the key itself is shown once and never stored.
+  keyHash String @unique
+  prefix String
+  createdByUserId String
+  createdByUser User @relation("ApiKeyCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  revokedAt DateTime?
+  revokedByUserId String?
+  revokedByUser User? @relation("ApiKeyRevoker", fields: [revokedByUserId], references: [id], onDelete: Restrict)
+  lastUsedAt DateTime?
+  windowStartedAt DateTime?
+  windowCount Int @default(0)
+  @@index([organizationId, createdAt])
 }

@@ -65,12 +65,12 @@ Administrador e Gestor abrem chamado comum; o Gestor acompanha só os que abriu;
 
 Os filtros da fila e das telas de gestão abrem na gaveta “Filtros” e são aplicados conforme você escolhe. O período “Personalizado” só é aplicado com as duas datas válidas, com a data inicial anterior ou igual à final.
 
-| Perfil      | Acesso                                                                                                                                                                                                                                                                                                                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FUNCIONARIO | Abre chamado com descrição/impacto, vê apenas os próprios, acompanha timeline e comenta.                                                                                                                                                                                                                                                                            |
+| Perfil      | Acesso                                                                                                                                                                                                                                                                                                                                                                            |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FUNCIONARIO | Abre chamado com descrição/impacto, vê apenas os próprios, acompanha timeline e comenta.                                                                                                                                                                                                                                                                                          |
 | TI          | Exibido como **Técnico** e vinculado a uma equipe (TI, Elétrica, Frota ou Obras). Vê a fila e os chamados da própria equipe, mais os de outra equipe em que foi incluído como apoio; assume novos, registra atendimento rápido, comenta. Responsável principal gerencia status, apoios, transferência e mudança de equipe. Apoios não recebem permissão de responsável principal. |
-| ADMIN       | Administra pessoas, senhas e categorias; acesso operacional completo e indicadores gerenciais.                                                                                                                                                                                                                                                                      |
-| GESTOR      | Panorama gerencial, equipe, detalhes, CSV e PDF. Sem acesso à fila ou ao detalhe operacional de chamados.                                                                                                                                                                                                                                                                |
+| ADMIN       | Administra pessoas, senhas e categorias; acesso operacional completo e indicadores gerenciais.                                                                                                                                                                                                                                                                                    |
+| GESTOR      | Panorama gerencial, equipe, detalhes, CSV e PDF. Sem acesso à fila ou ao detalhe operacional de chamados.                                                                                                                                                                                                                                                                         |
 
 **Equipes.** A organização tem quatro equipes técnicas, **TI**, **Elétrica**, **Frota** e **Obras**, criadas automaticamente pela migration/trigger. Na abertura comum, o funcionário escolhe "Para qual equipe é o chamado?" (obrigatório, sem opção pré-marcada); o resto do formulário não muda. No cadastro de usuário, o ADMIN escolhe a equipe do perfil Técnico (obrigatória; os demais perfis não têm equipe). O técnico não vê a fila nem abre o chamado de outra equipe, exceto enquanto estiver como apoio; ao remover o apoio, o acesso termina. O ADMIN atua em todas as equipes e filtra a fila por equipe. O responsável principal é sempre ADMIN ou técnico da equipe do chamado; técnicos de outra equipe entram como apoio ("Nome · Equipe"). Categorias técnicas pertencem a uma equipe (**Categorias** agrupa por equipe e pede a equipe ao criar).
 
@@ -192,6 +192,39 @@ FKs restritivas protegem o histórico. Índices cobrem fila, solicitante, respon
 - Não registrar segredos nem cachear dados privados. Login: em produção, 10 tentativas/15 min por conta+IP, 50 tentativas/15 min por conta (todos os IPs) e 100 tentativas/15 min por IP recebido exclusivamente do Caddy (IPs corporativos compartilhados), com IPv6 agrupado por /64 nos limites por IP; fora de produção, 10 tentativas/15 min por conta. Troca de senha: 10 tentativas/15 min por usuário, zeradas ao concluir; a senha atual é conferida antes de calcular o hash da nova.
   Risco residual aceito: ~5 IPs ou IPv6 rotativo ainda podem bloquear temporariamente uma conta; força bruta distribuída limitada a 50 tentativas/15 min por conta. Monitorar 429 recorrentes e preferir senhas além de PINs numéricos para ADMIN. Proteção volumétrica depende da infraestrutura.
 
+## API de leitura
+
+Sistemas externos leem chamados, indicadores e equipes por `GET /api/v1/`. A API não altera nada. Desenho e campos: `docs/superpowers/specs/2026-12-31-api-leitura-design.md`.
+
+Criar a chave: o ADMIN abre `/admin/chaves-api`, cria a chave para o sistema e a guarda em cofre. A chave é mostrada uma única vez, na criação. A Central guarda o hash e um prefixo de 11 caracteres; revogar a chave corta o acesso na hora. Depois de um restore de backup, crie as chaves de novo.
+
+Exemplos (troque `$CENTRAL_URL` pela URL da Central e `$CENTRAL_API_KEY` pela chave do sistema):
+
+```bash
+# Lista de chamados (filtros opcionais: status, equipe, responsavel, filial, criado_de, criado_ate, alterado_desde, apos, limite)
+curl -H "Authorization: Bearer $CENTRAL_API_KEY" "$CENTRAL_URL/api/v1/chamados?status=AGUARDANDO&limite=20"
+
+# Detalhe de um chamado pelo número
+curl -H "Authorization: Bearer $CENTRAL_API_KEY" "$CENTRAL_URL/api/v1/chamados/1234"
+
+# Indicadores (periodo: hoje, 7dias, 30dias, mes, anterior, personalizado; equipe: chave da equipe)
+curl -H "Authorization: Bearer $CENTRAL_API_KEY" "$CENTRAL_URL/api/v1/indicadores?periodo=7dias&equipe=TI"
+
+# Equipes e técnicos
+curl -H "Authorization: Bearer $CENTRAL_API_KEY" "$CENTRAL_URL/api/v1/equipes"
+```
+
+Parâmetro desconhecido, repetido ou vazio dá 400. Limite: 120 consultas por minuto por chave.
+
+| Status | Quando                                                                      | Corpo                                              |
+| ------ | --------------------------------------------------------------------------- | -------------------------------------------------- |
+| 200    | Consulta válida                                                             | Dados em JSON                                      |
+| 400    | Parâmetro inválido, desconhecido, repetido ou vazio                         | `{"erro":"Parâmetros inválidos."}`                 |
+| 401    | Chave ausente, malformada, desconhecida ou revogada, ou organização inativa | `{"erro":"Não autorizado."}`                       |
+| 404    | Chamado inexistente ou de outra organização                                 | `{"erro":"Chamado não encontrado."}`               |
+| 429    | Mais de 120 consultas por minuto (com `Retry-After`)                        | `{"erro":"Limite de consultas excedido."}`         |
+| 500    | Falha interna                                                               | `{"erro":"Não foi possível concluir a operação."}` |
+
 ## Testes e verificações
 
 Com Docker/PostgreSQL ativo:
@@ -301,16 +334,16 @@ Payload: número do chamado, tipo do evento e filial; sem descrição, comentár
 
 ### Destinatários
 
-| Evento                               | Destinatários                        |
-| ------------------------------------ | --------------------------------------------------------------- |
-| Novo chamado normal                  | Técnicos ativos da equipe do chamado |
-| Chamado movido de equipe             | Técnicos ativos da equipe de destino |
-| Transferência                        | Novo responsável                     |
-| Apoio adicionado                     | Técnico adicionado                   |
-| Comentário do solicitante cadastrado | Responsável e apoios atuais          |
-| Comentário de TI/ADMIN               | Solicitante cadastrado               |
-| Resolução                            | Solicitante cadastrado               |
-| Material chegou ao mínimo | Técnicos de todas as equipes, gestores e ADMIN (uma vez por queda) |
+| Evento                               | Destinatários                                                      |
+| ------------------------------------ | ------------------------------------------------------------------ |
+| Novo chamado normal                  | Técnicos ativos da equipe do chamado                               |
+| Chamado movido de equipe             | Técnicos ativos da equipe de destino                               |
+| Transferência                        | Novo responsável                                                   |
+| Apoio adicionado                     | Técnico adicionado                                                 |
+| Comentário do solicitante cadastrado | Responsável e apoios atuais                                        |
+| Comentário de TI/ADMIN               | Solicitante cadastrado                                             |
+| Resolução                            | Solicitante cadastrado                                             |
+| Material chegou ao mínimo            | Técnicos de todas as equipes, gestores e ADMIN (uma vez por queda) |
 
 Sempre excluímos o autor. Atendimento Rápido não dispara alerta coletivo; solicitante textual nunca recebe push. GESTOR não recebe links operacionais aos quais não tem acesso. Apoio removido, assumir e mudanças intermediárias de status atualizam telas, mas não geram push extra.
 

@@ -57,7 +57,7 @@ supabase db dump --linked --data-only --use-copy --file "$BACKUP_DIR/data.sql"
 supabase db dump --linked --role-only --file "$BACKUP_DIR/roles.sql"
 ```
 
-Só continuar se todos terminarem com código zero, arquivos não vazios e armazenamento conferido. Backups contêm dados pessoais, fotos e hashes; restringir acesso e guardar também configuração/VAPID em cofre separado. Backup automático em nuvem ficou fora do MVP. Não restaurar por cima do banco ativo: recuperação exige destino novo, revisão de papéis/grants e revogação de sessões/subscriptions/push pendente, como na alternativa VPS. Não desfazer migrations.
+Só continuar se todos terminarem com código zero, arquivos não vazios e armazenamento conferido. Backups contêm dados pessoais, fotos e hashes; restringir acesso e guardar também configuração/VAPID em cofre separado. Backup automático em nuvem ficou fora do MVP. Não restaurar por cima do banco ativo: recuperação exige destino novo, revisão de papéis/grants e revogação de sessões/subscriptions/push pendente e das chaves de API, como na alternativa VPS. No banco restaurado, revogue as chaves com `UPDATE "ApiKey" SET "revokedAt" = NOW() WHERE "revokedAt" IS NULL;`. Não desfazer migrations.
 
 Com as variáveis de operação protegidas já carregadas:
 
@@ -242,7 +242,7 @@ Para restaurar diretamente uma cópia externa `.cms`, disponibilize o certificad
 ./ops/restore.sh /mnt/backup-externo/central_....dump.cms central_restore_20260919 RESTORE:central-suporte-prod:central_restore_20260919
 ```
 
-O restore rejeita imediatamente `.cms` sem assinatura, alterado ou assinado por outra identidade, antes de usar a chave de decriptação. Depois valida o dump; `createdb` recusa alvo existente e restore usa transação única/exit-on-error. O alvo precisa começar com `central_restore_`, nunca pode ser o banco configurado e exige confirmação com projeto+banco. Falha pode deixar um banco novo vazio para inspeção; não há exclusão automática. Negócio/histórico são restaurados; sessões são removidas, subscriptions desativadas e entregas PENDING canceladas para não ressuscitar logins/notificações antigas. Os usuários terão que entrar e ativar notificações novamente.
+O restore rejeita imediatamente `.cms` sem assinatura, alterado ou assinado por outra identidade, antes de usar a chave de decriptação. Depois valida o dump; `createdb` recusa alvo existente e restore usa transação única/exit-on-error. O alvo precisa começar com `central_restore_`, nunca pode ser o banco configurado e exige confirmação com projeto+banco. Falha pode deixar um banco novo vazio para inspeção; não há exclusão automática. Negócio/histórico são restaurados; sessões são removidas, subscriptions desativadas e entregas PENDING canceladas para não ressuscitar logins/notificações antigas. Os usuários terão que entrar e ativar notificações novamente. As chaves de API ativas também são revogadas; depois do restore, crie-as de novo em `/admin/chaves-api`.
 
 Valide contagens/histórico e versão das migrations no banco novo antes de promover. Para ensaio, mantenha-o isolado: **não altere POSTGRES_DB nem pare a aplicação**. Conceda acesso apenas quando decidir promover. Para recuperação real:
 
