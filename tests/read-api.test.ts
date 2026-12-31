@@ -378,6 +378,47 @@ test('linha do tempo: nome só de TI/ADMIN e nunca de quem abriu ou confirmou', 
   );
 });
 
+test('eventos automáticos de confirmação saem sem autor', async () => {
+  const org = await apiFixture();
+  const ticket = await org.ticket(attending(org));
+  // The scheduled routine records the assignee as actor only because the column is required.
+  for (const type of ['CONFIRMADO_AUTOMATICO', 'CONFIRMACAO_LEMBRETE'] as const)
+    await event(ticket.id, type, org.tech.id);
+  const { linhaDoTempo } = await json(`chamados/${ticket.number}`, org);
+  assert.deepEqual(
+    linhaDoTempo.map((e: { tipo: string; ator: unknown }) => [e.tipo, e.ator]),
+    [
+      ['CONFIRMADO_AUTOMATICO', null],
+      ['CONFIRMACAO_LEMBRETE', null],
+    ],
+  );
+});
+
+test('o relatório continua depois do fechamento automático', async () => {
+  const org = await apiFixture();
+  const ticket = await org.ticket({
+    ...attending(org),
+    status: 'RESOLVIDO',
+    resolvedAt: new Date(),
+  });
+  await event(ticket.id, 'RESOLVIDO', org.tech.id, {
+    toStatus: 'RESOLVIDO',
+    note: 'Cabo de rede trocado.',
+  });
+  await event(ticket.id, 'CONFIRMADO_AUTOMATICO', org.tech.id, { toStatus: 'RESOLVIDO' });
+  const detail = await json(`chamados/${ticket.number}`, org);
+  assert.equal(detail.relatorioResolucao, 'Cabo de rede trocado.');
+});
+
+test('confirmação sai sem autor mesmo quando quem confirmou é ADMIN', async () => {
+  const org = await apiFixture();
+  const ticket = await org.ticket(attending(org));
+  await event(ticket.id, 'CONFIRMADO', org.admin.id);
+  const { linhaDoTempo } = await json(`chamados/${ticket.number}`, org);
+  assert.equal(linhaDoTempo[0].tipo, 'CONFIRMADO');
+  assert.equal(linhaDoTempo[0].ator, null);
+});
+
 test('equipes habilitadas com técnicos TI ativos', async () => {
   const org = await apiFixture();
   await org.user('TI', 'Técnico inativo', { active: false });

@@ -184,8 +184,15 @@ export async function listApiTickets(organizationId: string, query: URLSearchPar
   };
 }
 
-// In these events the author is whoever opened the ticket or the requester: never identified.
-const REQUESTER_EVENTS: EventType[] = ['CRIADO', 'CONFIRMADO', 'REABERTO'];
+// The author is never identified: whoever opened the ticket or the requester, and, in the
+// scheduled routine events, the assignee is recorded only because the column is required.
+const UNNAMED_ACTOR_EVENTS: EventType[] = [
+  'CRIADO',
+  'CONFIRMADO',
+  'REABERTO',
+  'CONFIRMADO_AUTOMATICO',
+  'CONFIRMACAO_LEMBRETE',
+];
 // These end in RESOLVIDO without being the resolution, and carry no resolution report.
 const CONFIRMATION_EVENTS: EventType[] = [
   'CONFIRMADO',
@@ -240,7 +247,7 @@ export async function apiTicket(organizationId: string, numero: string, query: U
     linhaDoTempo: ticket.events.map((e) => ({
       tipo: e.type,
       em: e.createdAt,
-      ator: REQUESTER_EVENTS.includes(e.type) ? null : person(e.actor),
+      ator: UNNAMED_ACTOR_EVENTS.includes(e.type) ? null : person(e.actor),
       alvo: person(e.targetUser),
       deStatus: e.fromStatus,
       paraStatus: e.toStatus,

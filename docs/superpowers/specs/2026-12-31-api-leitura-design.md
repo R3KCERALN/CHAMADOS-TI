@@ -50,7 +50,7 @@ Ficam de fora:
 - Veículo, OS de manutenção, estoque, pedidos de compra.
 - E-mail, usuário ou telefone de qualquer pessoa.
 - Nome de pessoa só aparece para usuários com papel TI ou ADMIN. Ator de outro papel sai como `null`.
-- Em `linhaDoTempo`, `ator` sai `null` nos eventos `CRIADO`, `CONFIRMADO` e `REABERTO`, mesmo quando quem agiu é TI ou ADMIN: o autor é quem abriu o chamado ou o solicitante (`src/lib/read-api.ts`, lista `REQUESTER_EVENTS`).
+- Em `linhaDoTempo`, `ator` sai `null` nos eventos `CRIADO`, `CONFIRMADO` e `REABERTO`, mesmo quando quem agiu é TI ou ADMIN: o autor é quem abriu o chamado ou o solicitante. Sai `null` também em `CONFIRMADO_AUTOMATICO` e `CONFIRMACAO_LEMBRETE`: são da rotina agendada, que grava o responsável como autor só porque a coluna é obrigatória (`src/lib/read-api.ts`, lista `UNNAMED_ACTOR_EVENTS`).
 
 Indicador indisponível sai como `null`, nunca `0` (regra de `docs/metrics.md`).
 
